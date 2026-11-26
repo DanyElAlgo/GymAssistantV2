@@ -3,7 +3,11 @@ package io.github.danyelalgo.gymassistant.analysis
 /** A side of the body, from the user's point of view, as MediaPipe names it. */
 enum class Side(val code: String) {
     LEFT("left"),
-    RIGHT("right"),
+    RIGHT("right");
+
+    companion object {
+        fun fromCode(code: String): Side? = entries.firstOrNull { it.code == code }
+    }
 }
 
 /**

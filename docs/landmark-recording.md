@@ -1,0 +1,56 @@
+# Landmark recording format
+
+A landmark recording (GLOSSARY) holds one set: a header with the context needed to interpret it, then one row per analysed camera frame. It never contains images (ADR-0005). The research build writes one per set (ADR-0013), and the desktop video tool writes them from the author's videos (ADR-0014, `tools/video_recordings`).
+
+This page is the format's only description. In code, its only definition is `LandmarkRecordingFormat` in the analysis core (`android/analysis-core`), which both reads and writes it. The video tool's Python writer follows this page. Its output is not analysed yet, so it has no `measured_side`, `rules_version` or `beep_timestamp_ms` keys and no `framing_valid` or `primary_angle` columns. The core reads every file the tool writes, and a test reads the Python output of two short videos kept under `recordings/python/`; together these check that the two writers agree.
+
+## File
+
+A UTF-8 text file with `\n` line endings, in three parts:
+
+1. **Header lines**, each `# key=value`. Keys are listed below. A key with no value (`# measured_side=`) or a missing optional key means the value is unknown.
+2. **Column names**: one comma-separated line.
+3. **Frame rows**: one comma-separated line per frame, in capture order. An empty cell is a missing value.
+
+Values never contain commas or line breaks, so there is no quoting. Numbers use `.` as the decimal separator and may use exponent notation (`1.2E-5`). Files are named `.csv`, or `.csv.gz` when gzipped, as the test fixtures are.
+
+pandas reads one with `pd.read_csv(path, comment="#")`.
+
+## Header
+
+| Key | Required | Value |
+| --- | --- | --- |
+| `format_version` | yes | `1`. A reader refuses any other version. |
+| `source` | yes | `app` (a set in the research build) or `video` (the desktop video tool). |
+| `camera_position` | yes | `side`, `oblique` or `front`. |
+| `participant_code` | yes | The participant's code (`DEV` by default), never a name or an email. |
+| `exercise` | yes | `LEG_PRESS_45`, `LAT_PULLDOWN` or `LEG_EXTENSION` (Diseño §12.1). |
+| `measured_side` | no | `left` or `right`: the side the analysis measured. Empty if framing never became valid, or if the recording has not been analysed. |
+| `rules_version` | no | The rules version the analysis used, such as `0.1.0`. Empty if not analysed. |
+| `model_variant` | yes | The pose model: `FULL` or `LITE`. |
+| `app_version` | yes | The app's version (`pubspec.yaml`), such as `1.0.0+1`. For `video`, the version whose analysis core and model processed it. |
+| `image_width`, `image_height` | yes | The analysed frame's upright size in pixels: 480×640 in the app, 360×640 for the author's 1080×1920 videos. |
+| `fps` | yes | The capture's frame rate. |
+| `beep_timestamp_ms` | no | When the synchronisation beep played, on the frames' clock. Empty when none played, as in `video` recordings. |
+
+## Columns
+
+| Column | Value |
+| --- | --- |
+| `timestamp_ms` | The frame's capture time in milliseconds. In the app, the camera's timestamp. In `video` recordings, `round(frame index × 1000 / fps)`, so the first frame is at 0. |
+| `framing_valid` | `true` or `false`: whether framing was valid in this frame. Empty if not analysed. |
+| `primary_angle` | The exercise's primary angle in degrees, on the measured side and from filtered coordinates. Empty without valid framing. |
+| `<landmark>_x`, `<landmark>_y`, `<landmark>_z`, `<landmark>_visibility` | The raw, unfiltered landmark from MediaPipe Pose Landmarker: x and y normalised to the frame's width and height (unmirrored, upright), z MediaPipe's relative depth, and the model's visibility from 0 to 1. All 132 cells are empty when no person was detected. The app writes them at full precision. The video tool rounds them to 4 decimals, a tenth of a pixel at 640 px, to keep the fixtures small. |
+
+The landmarks, in MediaPipe's index order (0 to 32): `nose`, `left_eye_inner`, `left_eye`, `left_eye_outer`, `right_eye_inner`, `right_eye`, `right_eye_outer`, `left_ear`, `right_ear`, `mouth_left`, `mouth_right`, `left_shoulder`, `right_shoulder`, `left_elbow`, `right_elbow`, `left_wrist`, `right_wrist`, `left_pinky`, `right_pinky`, `left_index`, `right_index`, `left_thumb`, `right_thumb`, `left_hip`, `right_hip`, `left_knee`, `right_knee`, `left_ankle`, `right_ankle`, `left_heel`, `right_heel`, `left_foot_index`, `right_foot_index`. Left and right are the person's own sides.
+
+The core writes the columns in the order above. Readers find columns by name, though, so the order may change.
+
+## Changing the format
+
+- **Adding** a header key or a column (F2 adds the phase, for instance) keeps `format_version` at 1. Older readers ignore the new key or column, and newer readers must accept recordings without it.
+- **Removing, renaming or redefining** a key or column breaks older recordings. That needs a new `format_version` and a reader that still accepts the old one.
+
+## Analysis
+
+`LandmarkRecording.analyzedWith(config)` replays a recording's landmarks through the analysis core as one set, from its first frame to its last. It fills `framing_valid`, `primary_angle`, `measured_side` and `rules_version` with what the core finds, and leaves timestamps and landmarks as they are. The video tool uses it as its second step, so video recordings hold what the app would have found.
