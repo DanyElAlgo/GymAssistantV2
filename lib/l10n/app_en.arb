@@ -42,5 +42,19 @@
   "debugPanelSide": "Measured side: {side}",
   "debugPanelSidePending": "Measured side: —",
   "sideLeft": "left",
-  "sideRight": "right"
+  "sideRight": "right",
+  "researchSettingsTitle": "Research settings",
+  "researchRecordingSwitch": "Record every set",
+  "researchRecordingSwitchHint": "Saves each set's body landmarks, never images.",
+  "researchParticipantCode": "Participant code",
+  "researchParticipantCodeInvalid": "Letters, digits, - and _ only, up to {max} characters. Never a name or an email.",
+  "researchRecordingsTitle": "Recordings",
+  "researchNoRecordings": "No recordings yet.",
+  "researchRecordingSize": "{kilobytes} KB",
+  "researchExport": "Export all",
+  "researchDeleteTitle": "Delete the exported recordings?",
+  "researchDeleteBody": "{count, plural, =1{1 recording will be deleted from this phone.} other{{count} recordings will be deleted from this phone.}} Delete them only if they are already in your encrypted storage.",
+  "researchDeleteConfirm": "Delete",
+  "researchDeleteKeep": "Keep",
+  "researchExportFailed": "The recordings could not be exported."
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../home/home_shell.dart';
+import '../research/research_build.dart';
 import '../training/camera_guide_screen.dart';
 import '../training/choose_exercise_screen.dart';
 import '../training/exercise.dart';
@@ -22,6 +23,9 @@ abstract final class AppRoutes {
 
   /// P09 for [exercise].
   static String set(Exercise exercise) => '$train/${exercise.code}/set';
+
+  /// The research settings, in the research build only (ADR-0013).
+  static const researchSettings = '$train/research';
 }
 
 /// The app's navigation (Diseño §10.1).
@@ -45,6 +49,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: AppRoutes.train,
                 builder: (context, state) => const ChooseExerciseScreen(),
                 routes: [
+                  GoRoute(
+                    path: 'research',
+                    parentNavigatorKey: rootNavigatorKey,
+                    redirect: (context, state) => ref.read(researchSettingsProvider) == null ? AppRoutes.train : null,
+                    builder: (context, state) => ref.read(researchSettingsProvider)!(),
+                  ),
                   GoRoute(
                     path: ':exercise/guide',
                     parentNavigatorKey: rootNavigatorKey,

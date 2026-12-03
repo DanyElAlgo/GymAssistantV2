@@ -105,9 +105,11 @@ class CameraCapture(
         .setResolutionStrategy(ResolutionStrategy(size, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
         .build()
 
-    private companion object {
-        val PREVIEW_SIZE = Size(1280, 720)
-        val ANALYSIS_SIZE = Size(640, 480)
-        val TARGET_FPS = Range(30, 30)
+    companion object {
+        /** The frame rate the camera is asked for, in both streams. */
+        const val FRAME_RATE = 30
+        private val PREVIEW_SIZE = Size(1280, 720)
+        private val ANALYSIS_SIZE = Size(640, 480)
+        private val TARGET_FPS = Range(FRAME_RATE, FRAME_RATE)
     }
 }

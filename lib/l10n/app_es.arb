@@ -192,5 +192,77 @@
   "sideRight": "derecho",
   "@sideRight": {
     "description": "The user's right side, after 'Measured side:'."
+  },
+  "researchSettingsTitle": "Ajustes de investigación",
+  "@researchSettingsTitle": {
+    "description": "Research build only: title of the research settings screen, and tooltip of its button on P06 (HU-33)."
+  },
+  "researchRecordingSwitch": "Grabar cada serie",
+  "@researchRecordingSwitch": {
+    "description": "Research settings: switch that turns the landmark recording of every set on or off."
+  },
+  "researchRecordingSwitchHint": "Guarda los puntos articulares de cada serie, nunca imágenes.",
+  "@researchRecordingSwitchHint": {
+    "description": "Research settings: what recording saves (RNF-07)."
+  },
+  "researchParticipantCode": "Código de participante",
+  "@researchParticipantCode": {
+    "description": "Research settings: label of the participant code field."
+  },
+  "researchParticipantCodeInvalid": "Solo letras, números, - y _, hasta {max} caracteres. Nunca un nombre ni un correo.",
+  "@researchParticipantCodeInvalid": {
+    "description": "Research settings: shown when the participant code is not valid.",
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "researchRecordingsTitle": "Grabaciones",
+  "@researchRecordingsTitle": {
+    "description": "Research settings: heading of the list of recordings on the phone."
+  },
+  "researchNoRecordings": "Todavía no hay grabaciones.",
+  "@researchNoRecordings": {
+    "description": "Research settings: the phone has no recordings."
+  },
+  "researchRecordingSize": "{kilobytes} KB",
+  "@researchRecordingSize": {
+    "description": "Research settings: size of one recording, in kilobytes.",
+    "placeholders": {
+      "kilobytes": {
+        "type": "double",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "researchExport": "Exportar todas",
+  "@researchExport": {
+    "description": "Research settings: button that opens the Android share sheet with every recording."
+  },
+  "researchDeleteTitle": "¿Borrar las grabaciones exportadas?",
+  "@researchDeleteTitle": {
+    "description": "Research settings: dialog shown on returning from the share sheet."
+  },
+  "researchDeleteBody": "{count, plural, =1{Se borrará 1 grabación de este teléfono.} other{Se borrarán {count} grabaciones de este teléfono.}} Bórralas solo si ya están en tu almacenamiento cifrado.",
+  "@researchDeleteBody": {
+    "description": "Research settings: body of the delete dialog; count is how many recordings were exported.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "researchDeleteConfirm": "Borrar",
+  "@researchDeleteConfirm": {
+    "description": "Research settings: deletes the exported recordings."
+  },
+  "researchDeleteKeep": "Conservar",
+  "@researchDeleteKeep": {
+    "description": "Research settings: keeps the exported recordings on the phone."
+  },
+  "researchExportFailed": "No se pudieron exportar las grabaciones.",
+  "@researchExportFailed": {
+    "description": "Research settings: the share sheet could not open."
   }
 }
