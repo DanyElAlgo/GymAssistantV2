@@ -1,0 +1,118 @@
+{
+  "description": "Ground truth of the author's lat-pulldown videos (ADR-0014). errors_by_repetition has one list of error codes per expected repetition, in order. The videos stay outside the repository; tools/video_recordings regenerates the recordings from them.",
+  "recordings": [
+    {
+      "file": "side_correct.csv.gz",
+      "video": "side_correct.mp4",
+      "exercise": "LAT_PULLDOWN",
+      "camera_position": "side",
+      "person_present": true,
+      "expected_repetitions": 8,
+      "errors_by_repetition": [[], [], [], [], [], [], [], []]
+    },
+    {
+      "file": "side_behind-neck.csv.gz",
+      "video": "side_behind-neck.mp4",
+      "exercise": "LAT_PULLDOWN",
+      "camera_position": "side",
+      "person_present": true,
+      "expected_repetitions": 8,
+      "errors_by_repetition": [
+        ["LPD_BEHIND_NECK"], ["LPD_BEHIND_NECK"], ["LPD_BEHIND_NECK"], ["LPD_BEHIND_NECK"],
+        ["LPD_BEHIND_NECK"], ["LPD_BEHIND_NECK"], ["LPD_BEHIND_NECK"], ["LPD_BEHIND_NECK"]
+      ]
+    },
+    {
+      "file": "side_tilted.csv.gz",
+      "video": "side_tilted.mp4",
+      "exercise": "LAT_PULLDOWN",
+      "camera_position": "side",
+      "person_present": true,
+      "expected_repetitions": 8,
+      "errors_by_repetition": [
+        ["LPD_TORSO_SWING"], ["LPD_TORSO_SWING"], ["LPD_TORSO_SWING"], ["LPD_TORSO_SWING"],
+        ["LPD_TORSO_SWING"], ["LPD_TORSO_SWING"], ["LPD_TORSO_SWING"], ["LPD_TORSO_SWING"]
+      ],
+      "note": "Every repetition both leans the trunk back and swings it."
+    },
+    {
+      "file": "side_mix.csv.gz",
+      "video": "side_mix.mp4",
+      "exercise": "LAT_PULLDOWN",
+      "camera_position": "side",
+      "person_present": true,
+      "expected_repetitions": 8,
+      "errors_by_repetition": [[], [], ["LPD_TORSO_SWING"], [], [], ["LPD_TORSO_SWING"], [], []]
+    },
+    {
+      "file": "side_idle.csv.gz",
+      "video": "side_idle.mp4",
+      "exercise": "LAT_PULLDOWN",
+      "camera_position": "side",
+      "person_present": true,
+      "expected_repetitions": 0,
+      "errors_by_repetition": []
+    },
+    {
+      "file": "oblique_correct.csv.gz",
+      "video": "oblique_correct.mp4",
+      "exercise": "LAT_PULLDOWN",
+      "camera_position": "oblique",
+      "person_present": true,
+      "expected_repetitions": 8,
+      "errors_by_repetition": [[], [], [], [], [], [], [], []]
+    },
+    {
+      "file": "oblique_behind-neck.csv.gz",
+      "video": "oblique_behind-neck.mp4",
+      "exercise": "LAT_PULLDOWN",
+      "camera_position": "oblique",
+      "person_present": true,
+      "expected_repetitions": 8,
+      "errors_by_repetition": [
+        ["LPD_BEHIND_NECK"], ["LPD_BEHIND_NECK"], ["LPD_BEHIND_NECK"], ["LPD_BEHIND_NECK"],
+        ["LPD_BEHIND_NECK"], ["LPD_BEHIND_NECK"], ["LPD_BEHIND_NECK"], ["LPD_BEHIND_NECK"]
+      ]
+    },
+    {
+      "file": "oblique_tilted.csv.gz",
+      "video": "oblique_tilted.mp4",
+      "exercise": "LAT_PULLDOWN",
+      "camera_position": "oblique",
+      "person_present": true,
+      "expected_repetitions": 8,
+      "errors_by_repetition": [
+        ["LPD_TORSO_SWING"], ["LPD_TORSO_SWING"], ["LPD_TORSO_SWING"], ["LPD_TORSO_SWING"],
+        ["LPD_TORSO_SWING"], ["LPD_TORSO_SWING"], ["LPD_TORSO_SWING"], ["LPD_TORSO_SWING"]
+      ],
+      "note": "Every repetition both leans the trunk back and swings it."
+    },
+    {
+      "file": "oblique_mix.csv.gz",
+      "video": "oblique_mix.mp4",
+      "exercise": "LAT_PULLDOWN",
+      "camera_position": "oblique",
+      "person_present": true,
+      "expected_repetitions": 8,
+      "errors_by_repetition": [[], [], ["LPD_TORSO_SWING"], [], [], ["LPD_TORSO_SWING"], [], []]
+    },
+    {
+      "file": "oblique_idle.csv.gz",
+      "video": "oblique_idle.mp4",
+      "exercise": "LAT_PULLDOWN",
+      "camera_position": "oblique",
+      "person_present": true,
+      "expected_repetitions": 0,
+      "errors_by_repetition": []
+    },
+    {
+      "file": "no-person.csv.gz",
+      "video": "no-person.mp4",
+      "exercise": "LAT_PULLDOWN",
+      "camera_position": "side",
+      "person_present": false,
+      "expected_repetitions": 0,
+      "errors_by_repetition": []
+    }
+  ]
+}
