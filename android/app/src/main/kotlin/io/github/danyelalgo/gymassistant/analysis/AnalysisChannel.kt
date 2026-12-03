@@ -43,7 +43,7 @@ class AnalysisChannel private constructor(private val controller: AnalysisContro
         fun register(engine: FlutterEngine, activity: Activity): AnalysisController {
             val messenger = engine.dartExecutor.binaryMessenger
             val emitter = EventEmitter()
-            val controller = AnalysisController(activity, emitter)
+            val controller = AnalysisController(activity, emitter, SetRecorder(activity, messenger))
             MethodChannel(messenger, "gymassistant/analysis").setMethodCallHandler(AnalysisChannel(controller))
             EventChannel(messenger, "gymassistant/analysis/events").setStreamHandler(emitter)
             engine.platformViewsController.registry

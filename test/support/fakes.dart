@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:gymassistant/analysis/analysis_bridge.dart';
 import 'package:gymassistant/analysis/analysis_event.dart';
 import 'package:gymassistant/analysis/camera_permission.dart';
 import 'package:gymassistant/preferences/preferences_service.dart';
+import 'package:gymassistant/research/research_bridge.dart';
 import 'package:gymassistant/training/exercise.dart';
 
 /// An [AnalysisBridge] without native code: it records the commands it gets and emits the
@@ -140,5 +142,48 @@ class FakePreferencesService implements PreferencesService {
     } else {
       skippedGuides.remove(exercise);
     }
+  }
+}
+
+/// A [ResearchBridge] kept in memory: the phone's research settings and recordings, and the
+/// share sheets it was asked to open.
+class FakeResearchBridge implements ResearchBridge {
+  FakeResearchBridge({
+    this.current = const ResearchSettings(recordingEnabled: true, participantCode: 'DEV'),
+    List<StoredRecording> recordings = const [],
+  }) : stored = [...recordings];
+
+  ResearchSettings current;
+  final List<StoredRecording> stored;
+
+  /// Thrown by [shareRecordings], as the native side would when the share sheet cannot open.
+  PlatformException? shareError;
+
+  /// The names of each share sheet opened, in order.
+  final shared = <List<String>>[];
+
+  /// The names of each deletion, in order.
+  final deleted = <List<String>>[];
+
+  @override
+  Future<ResearchSettings> settings() async => current;
+
+  @override
+  Future<void> saveSettings(ResearchSettings settings) async => current = settings;
+
+  @override
+  Future<List<StoredRecording>> recordings() async => [...stored];
+
+  @override
+  Future<void> shareRecordings(List<String> names) async {
+    final error = shareError;
+    if (error != null) throw error;
+    shared.add(names);
+  }
+
+  @override
+  Future<void> deleteRecordings(List<String> names) async {
+    deleted.add(names);
+    stored.removeWhere((recording) => names.contains(recording.name));
   }
 }

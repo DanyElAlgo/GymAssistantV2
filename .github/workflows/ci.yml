@@ -48,6 +48,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       # Generates the Gradle wrapper and local.properties, which are not committed.
       - run: flutter build apk --config-only
+      # The research build's recording store is pure JVM too (ADR-0013).
       - name: Run JUnit tests
         working-directory: android
-        run: ./gradlew :analysis-core:test
+        run: ./gradlew :analysis-core:test :research-recording:test

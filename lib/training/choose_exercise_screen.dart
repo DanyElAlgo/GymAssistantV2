@@ -5,19 +5,31 @@ import 'package:go_router/go_router.dart';
 
 import '../l10n/app_localizations.dart';
 import '../preferences/preferences_service.dart';
+import '../research/research_build.dart';
 import '../routing/app_router.dart';
 import 'exercise.dart';
 import 'exercise_presentation.dart';
 
-/// P06, Elegir ejercicio. The silent mode switch arrives in F2 (HU-20).
-class ChooseExerciseScreen extends StatelessWidget {
+/// P06, Elegir ejercicio. The silent mode switch arrives in F2 (HU-20). In the research build,
+/// the app bar also opens the research settings (ADR-0013).
+class ChooseExerciseScreen extends ConsumerWidget {
   const ChooseExerciseScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.chooseExerciseTitle)),
+      appBar: AppBar(
+        title: Text(l10n.chooseExerciseTitle),
+        actions: [
+          if (ref.watch(researchSettingsProvider) != null)
+            IconButton(
+              icon: const Icon(Icons.science_outlined),
+              tooltip: l10n.researchSettingsTitle,
+              onPressed: () => context.go(AppRoutes.researchSettings),
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

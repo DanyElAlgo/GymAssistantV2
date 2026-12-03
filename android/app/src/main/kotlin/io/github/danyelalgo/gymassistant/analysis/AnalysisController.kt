@@ -24,11 +24,13 @@ import java.util.concurrent.Executors
  *
  * Threads: CameraX hands frames to [analysisExecutor], which also owns the [PoseEstimator];
  * MediaPipe returns poses on its own thread, which also runs the [PoseAnalyzer]; the overlay
- * and the events go out on the main thread. No frame outlives its analysis (ADR-0005).
+ * and the events go out on the main thread. No frame outlives its analysis (ADR-0005). In the
+ * research build, [recorder] keeps each set's landmarks and writes them on its own thread.
  */
 class AnalysisController(
     private val activity: Activity,
     private val emitter: EventEmitter,
+    private val recorder: SetRecorder,
 ) : DefaultLifecycleObserver {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
@@ -122,6 +124,7 @@ class AnalysisController(
     fun checkFraming(exerciseCode: String, rulesVersion: String, onDone: (errorCode: String?, message: String?) -> Unit) {
         val config = configFor(exerciseCode, rulesVersion, onDone) ?: return
         activeSet = null
+        recorder.stopSet()
         session = AnalysisSession(config)
         onDone(null, null)
     }
@@ -132,11 +135,25 @@ class AnalysisController(
      * framing check P08 started when it is for the same exercise and rules, so the side chosen
      * there is the one measured; otherwise it starts its own. Fails like [checkFraming]. F1 has
      * no alerts yet, so silent mode changes nothing.
+     *
+     * In the research build, the set's landmark recording starts here, with its beep (ADR-0013).
      */
     fun startSet(exerciseCode: String, rulesVersion: String, onDone: (errorCode: String?, message: String?) -> Unit) {
         val config = configFor(exerciseCode, rulesVersion, onDone) ?: return
         val session = this.session?.takeIf { it.config == config } ?: AnalysisSession(config).also { this.session = it }
         synchronized(session) { session.analyzer.startSet() }
+        capture?.let { capture ->
+            recorder.startSet(
+                SetStart(
+                    config = config,
+                    measuredSide = session.lastResult?.measuredSide,
+                    modelVariant = estimator.variant ?: variantSelector.variant,
+                    analysisSize = analysisSize,
+                    fps = CameraCapture.FRAME_RATE.toDouble(),
+                    clockMs = capture.clockMs,
+                ),
+            )
+        }
         activeSet = session
         onDone(null, null)
     }
@@ -149,12 +166,14 @@ class AnalysisController(
         val session = activeSet ?: return onDone(null, NO_ACTIVE_SET, "No set is running")
         synchronized(session) { session.analyzer.stopSet() }
         activeSet = null
+        recorder.stopSet()
         onDone(mapOf("total_repetitions" to 0, "correct_repetitions" to 0), null, null)
     }
 
     fun releaseCamera() {
         cameraGeneration++
         activeSet = null
+        recorder.stopSet()
         session = null
         stopMeasuring()
         measuring = false
@@ -175,6 +194,7 @@ class AnalysisController(
 
     fun dispose() {
         releaseCamera()
+        recorder.dispose()
         (activity as LifecycleOwner).lifecycle.removeObserver(this)
         analysisExecutor.shutdown()
     }
@@ -204,7 +224,9 @@ class AnalysisController(
         val result = session?.let { synchronized(it) { it.analyzer.analyze(pose) } }
         // The primary angle never crosses the channel (ADR-0004): during a set, the camera view
         // draws it beside its joint, in the research build only.
-        val angle = if (session != null && session === activeSet) result?.let { primaryAngleOf(session, it) } else null
+        val inSet = session != null && session === activeSet
+        val angle = if (inSet) result?.let { primaryAngleOf(session, it) } else null
+        if (inSet && result != null) recorder.record(capturedAtMs, pose, result)
         mainHandler.post { view?.skeleton?.show(pose, size, capture?.previewSize, angle) }
 
         if (session == null || result == null) return
@@ -290,7 +312,8 @@ class AnalysisController(
             Log.i(TAG, "performance fps=%.1f latency_ms=%s variant=%s".format(Locale.ROOT, sample.fps, sample.latencyMs, requestedVariant))
             emitter.emitPerformance(sample)
             val variant = variantSelector.onSample(sample.fps)
-            if (variant != requestedVariant) {
+            // A set, and its landmark recording, is analysed with one model: a switch waits for its end.
+            if (variant != requestedVariant && activeSet == null) {
                 Log.i(TAG, "Median fps below ${ModelVariantSelector.MIN_FPS}: switching to $variant")
                 openModel(variant)
             }
@@ -301,11 +324,11 @@ class AnalysisController(
     /**
      * The analysis of one exercise, from the framing check through its sets. The analyzer is
      * locked on the session, since sets start and stop on the main thread; only MediaPipe's
-     * thread touches [lastResult].
+     * thread writes [lastResult], which [startSet] reads for the measured side.
      */
     private class AnalysisSession(val config: ExerciseConfig) {
         val analyzer = PoseAnalyzer(config)
-        var lastResult: FrameAnalysis? = null
+        @Volatile var lastResult: FrameAnalysis? = null
     }
 
     companion object {

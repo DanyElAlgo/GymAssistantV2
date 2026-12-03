@@ -42,5 +42,19 @@
   "debugPanelSide": "Lado medido: {side}",
   "debugPanelSidePending": "Lado medido: —",
   "sideLeft": "esquerdo",
-  "sideRight": "direito"
+  "sideRight": "direito",
+  "researchSettingsTitle": "Configurações de pesquisa",
+  "researchRecordingSwitch": "Gravar cada série",
+  "researchRecordingSwitchHint": "Salva os pontos articulares de cada série, nunca imagens.",
+  "researchParticipantCode": "Código do participante",
+  "researchParticipantCodeInvalid": "Apenas letras, números, - e _, até {max} caracteres. Nunca um nome ou um e-mail.",
+  "researchRecordingsTitle": "Gravações",
+  "researchNoRecordings": "Ainda não há gravações.",
+  "researchRecordingSize": "{kilobytes} KB",
+  "researchExport": "Exportar todas",
+  "researchDeleteTitle": "Apagar as gravações exportadas?",
+  "researchDeleteBody": "{count, plural, =1{1 gravação será apagada deste telefone.} other{{count} gravações serão apagadas deste telefone.}} Apague-as somente se já estiverem no seu armazenamento criptografado.",
+  "researchDeleteConfirm": "Apagar",
+  "researchDeleteKeep": "Manter",
+  "researchExportFailed": "Não foi possível exportar as gravações."
 }

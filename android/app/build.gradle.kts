@@ -36,7 +36,12 @@ android {
             dimension = "distribution"
             applicationIdSuffix = ".research"
             versionNameSuffix = "-research"
+            // The pubspec version, as landmark recordings name it (docs/landmark-recording.md).
+            buildConfigField("String", "APP_VERSION", "\"${flutter.versionName}+${flutter.versionCode}\"")
         }
+    }
+    buildFeatures {
+        buildConfig = true
     }
 
     // The pose models live in the repo's models/ folder, shared with the desktop video tool
@@ -68,6 +73,8 @@ kotlin {
 
 dependencies {
     implementation(project(":analysis-core"))
+    // Landmark recordings, in the research build only (ADR-0013).
+    "researchImplementation"(project(":research-recording"))
     implementation("androidx.camera:camera-camera2:1.4.2")
     implementation("androidx.camera:camera-lifecycle:1.4.2")
     implementation("androidx.camera:camera-view:1.4.2")

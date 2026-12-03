@@ -27,3 +27,5 @@ plugins {
 include(":app")
 // Pure Kotlin/JVM analysis domain, with no Android dependencies (ADR-0010).
 include(":analysis-core")
+// Pure Kotlin/JVM recording store, in the research build only (ADR-0013).
+include(":research-recording")
