@@ -127,6 +127,10 @@ _Avoid_: video, capture, log
 **Reference phone** (Teléfono de referencia):
 A researcher-owned phone on which calibration recordings, pilot measurements and performance targets are taken, so differences between participants' phones don't affect results.
 
+**Set frame rate** (Fluidez):
+The frames analysed per second during one set, measured as the set's mean: frames analysed divided by the set's duration. Seconds below the target are reported alongside it, not judged one by one.
+_Avoid_: fps (alone, without saying over what span)
+
 ## Feedback
 
 **Alert** (Alerta):
