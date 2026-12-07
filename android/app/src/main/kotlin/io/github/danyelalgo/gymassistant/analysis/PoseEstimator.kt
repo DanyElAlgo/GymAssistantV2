@@ -30,6 +30,11 @@ class PoseEstimator(
     var variant: ModelVariant? = null
         private set
 
+    /** PROTOTYPE (SCRUM-57): the delegate the loaded model runs on; null while none is. */
+    @Volatile
+    var delegate: Delegate? = null
+        private set
+
     /**
      * Loads [variant] on the GPU, which measured faster on the reference phone, or on the CPU
      * if this phone can't create the GPU delegate.
@@ -37,10 +42,10 @@ class PoseEstimator(
     fun open(variant: ModelVariant) {
         close()
         landmarker = try {
-            create(variant, Delegate.GPU)
+            create(variant, Delegate.GPU).also { delegate = Delegate.GPU }
         } catch (exception: RuntimeException) {
             Log.w(TAG, "GPU delegate unavailable, using the CPU", exception)
-            create(variant, Delegate.CPU)
+            create(variant, Delegate.CPU).also { delegate = Delegate.CPU }
         }
         this.variant = variant
     }
@@ -70,6 +75,7 @@ class PoseEstimator(
         landmarker?.close()
         landmarker = null
         variant = null
+        delegate = null
     }
 
     private fun onResult(result: PoseLandmarkerResult, input: MPImage) {

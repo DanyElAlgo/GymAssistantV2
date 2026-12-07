@@ -44,6 +44,8 @@ class AnalysisController(
     // start that was since released do nothing.
     private var cameraGeneration = 0
     private var requestedVariant: ModelVariant? = null
+    // PROTOTYPE (SCRUM-57): a model pinned by system property; no automatic switch while set.
+    private var pinnedVariant: ModelVariant? = null
     private var measuring = false
 
     private val measurementLock = Any()
@@ -103,7 +105,8 @@ class AnalysisController(
             try {
                 val capture = capture ?: CameraCapture(providerFuture.get(), analysisExecutor).also { capture = it }
                 capture.start(activity as LifecycleOwner, view.previewView, ::onFrame)
-                openModel(variantSelector.variant) {
+                pinnedVariant = InputSizePrototype.pinnedModel()
+                openModel(pinnedVariant ?: variantSelector.variant) {
                     // Measure from the moment the model can analyse, so its loading time is not counted.
                     if (generation == cameraGeneration) startMeasuring()
                 }
@@ -212,7 +215,7 @@ class AnalysisController(
     // On analysisExecutor.
     private fun onFrame(frame: Bitmap, capturedAtMs: Long) {
         analysisSize = Size(frame.width, frame.height)
-        estimator.process(frame, capturedAtMs)
+        estimator.process(InputSizePrototype.scale(frame), capturedAtMs)
     }
 
     // On MediaPipe's thread.
@@ -293,6 +296,7 @@ class AnalysisController(
     private fun startMeasuring() {
         val capture = capture ?: return
         measuring = true
+        InputSizePrototype.refresh()
         synchronized(measurementLock) { monitor = PerformanceMonitor(startMs = capture.clockMs()) }
         mainHandler.removeCallbacks(performanceTick)
         mainHandler.postDelayed(performanceTick, SAMPLE_PERIOD_MS)
@@ -309,11 +313,21 @@ class AnalysisController(
             val sample = synchronized(measurementLock) { monitor?.sample(clock()) } ?: return
             lastFps = sample.fps
             // The performance log of HU-08: numbers only, never images.
-            Log.i(TAG, "performance fps=%.1f latency_ms=%s variant=%s".format(Locale.ROOT, sample.fps, sample.latencyMs, requestedVariant))
+            // PROTOTYPE (SCRUM-57): the size MediaPipe got, the camera clock, and the scaling cost.
+            val input = analysisSize?.let { InputSizePrototype.describe(it.width, it.height) }
+            val scaleMs = InputSizePrototype.takeMeanScaleMs()?.let { "%.2f".format(Locale.ROOT, it) }
+            Log.i(
+                TAG,
+                "performance fps=%.1f latency_ms=%s variant=%s input=%s at_ms=%d scale_ms=%s camera_fps=%d delegate=%s".format(
+                    Locale.ROOT, sample.fps, sample.latencyMs, requestedVariant, input, clock(), scaleMs,
+                    InputSizePrototype.takeCameraFrames(), estimator.delegate,
+                ),
+            )
+            InputSizePrototype.refresh()
             emitter.emitPerformance(sample)
             val variant = variantSelector.onSample(sample.fps)
             // A set, and its landmark recording, is analysed with one model: a switch waits for its end.
-            if (variant != requestedVariant && activeSet == null) {
+            if (pinnedVariant == null && variant != requestedVariant && activeSet == null) {
                 Log.i(TAG, "Median fps below ${ModelVariantSelector.MIN_FPS}: switching to $variant")
                 openModel(variant)
             }
