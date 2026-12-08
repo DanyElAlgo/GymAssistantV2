@@ -2,6 +2,8 @@
 // so its JUnit tests run on the desktop over recorded poses (RNF-18).
 plugins {
     id("org.jetbrains.kotlin.jvm")
+    // Test-only helpers shared with the app's instrumented tests (SCRUM-59); never in the app.
+    `java-test-fixtures`
 }
 
 kotlin {
