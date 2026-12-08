@@ -7,9 +7,9 @@ import io.github.danyelalgo.gymassistant.analysis.LandmarkRecordingFormat
 import io.github.danyelalgo.gymassistant.analysis.PoseAnalyzer
 import io.github.danyelalgo.gymassistant.analysis.Side
 import io.github.danyelalgo.gymassistant.analysis.median
+import io.github.danyelalgo.gymassistant.analysis.percentile95
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.hypot
 
 /**
@@ -142,12 +142,5 @@ object PoseComparison {
             }
             LandmarkDifference(name, distances.size, median(distances), percentile95(distances))
         }
-    }
-
-    /** The nearest-rank 95th percentile: the smallest value that at least 95 % of [values] do not exceed. */
-    private fun percentile95(values: List<Double>): Double? {
-        if (values.isEmpty()) return null
-        val sorted = values.sorted()
-        return sorted[ceil(0.95 * sorted.size).toInt() - 1]
     }
 }

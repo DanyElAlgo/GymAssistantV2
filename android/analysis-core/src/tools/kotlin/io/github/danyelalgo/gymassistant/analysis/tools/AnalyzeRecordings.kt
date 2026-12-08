@@ -4,7 +4,6 @@ import io.github.danyelalgo.gymassistant.analysis.LandmarkRecordingFormat
 import io.github.danyelalgo.gymassistant.analysis.RulesLoader
 import io.github.danyelalgo.gymassistant.analysis.analyzedWith
 import java.io.File
-import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 import kotlin.system.exitProcess
 
@@ -29,10 +28,9 @@ fun main(args: Array<String>) {
 
     for (path in args.drop(2)) {
         val input = File(path)
-        val recording = input.inputStream().let { if (input.name.endsWith(".gz")) GZIPInputStream(it) else it }
-            .reader(Charsets.UTF_8).use(LandmarkRecordingFormat::read)
+        val recording = readRecordingFile(input)
         val analyzed = recording.analyzedWith(rules.forExercise(recording.header.exercise))
-        val name = input.name.removeSuffix(".gz").removeSuffix(".csv")
+        val name = recordingName(input)
         val output = File(outputDir, "$name.csv.gz")
         GZIPOutputStream(output.outputStream()).writer(Charsets.UTF_8).buffered().use { LandmarkRecordingFormat.write(analyzed, it) }
         val valid = analyzed.frames.count { it.framingValid == true }

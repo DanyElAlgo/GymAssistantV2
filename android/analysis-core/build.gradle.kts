@@ -17,6 +17,14 @@ val tools: SourceSet by sourceSets.creating {
     runtimeClasspath += sourceSets.main.get().output
 }
 configurations[tools.implementationConfigurationName].extendsFrom(configurations.implementation.get())
+// The tools are the core's own programs, so they share its internal helpers, such as median.
+kotlin.target.compilations.getByName("tools").associateWith(kotlin.target.compilations.getByName("main"))
+
+// The tools' measurements are tested with the core's (RNF-18).
+sourceSets.test {
+    compileClasspath += tools.output
+    runtimeClasspath += tools.output
+}
 
 dependencies {
     // The rules file is JSON (Diseño §8.5); only the element tree is used, so no compiler plugin.
@@ -42,4 +50,20 @@ tasks.register<JavaExec>("analyzeRecordings") {
     classpath = tools.runtimeClasspath
     mainClass.set("io.github.danyelalgo.gymassistant.analysis.tools.AnalyzeRecordingsKt")
     systemProperty("rulesDir", rulesDir)
+}
+
+// The set frame rate of research-build recordings, for RNF-02 and RNF-03 (SCRUM-55).
+// Usage: ./gradlew :analysis-core:setFrameRates --args="<recording or directory>..."
+tasks.register<JavaExec>("setFrameRates") {
+    description = "Prints the set frame rate of each landmark recording and, per model, whether every set reached 15."
+    classpath = tools.runtimeClasspath
+    mainClass.set("io.github.danyelalgo.gymassistant.analysis.tools.SetFrameRatesKt")
+}
+
+// The primary angle of the author's videos with Lite against Full (SCRUM-55); see tools/video_recordings.
+// Usage: ./gradlew :analysis-core:compareVariants --args="<Full directory> <Lite directory>"
+tasks.register<JavaExec>("compareVariants") {
+    description = "Prints the per-frame primary angle difference between the Full and Lite recordings of the same videos."
+    classpath = tools.runtimeClasspath
+    mainClass.set("io.github.danyelalgo.gymassistant.analysis.tools.CompareVariantsKt")
 }
