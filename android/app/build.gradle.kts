@@ -22,6 +22,8 @@ android {
         // Version code and name come from pubspec.yaml.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Instrumented tests run on the phone (SCRUM-59); see tools/video_recordings/README.md.
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     // Two builds that install side by side on the same phone (ADR-0013):
@@ -79,6 +81,11 @@ dependencies {
     implementation("androidx.camera:camera-lifecycle:1.4.2")
     implementation("androidx.camera:camera-view:1.4.2")
     implementation("com.google.mediapipe:tasks-vision:0.10.26")
+
+    // The phone-vs-desktop check (SCRUM-59) shares the core's test-only comparison.
+    androidTestImplementation(testFixtures(project(":analysis-core")))
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
 
 flutter {

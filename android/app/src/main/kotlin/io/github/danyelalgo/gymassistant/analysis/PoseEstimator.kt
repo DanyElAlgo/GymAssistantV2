@@ -73,32 +73,26 @@ class PoseEstimator(
     }
 
     private fun onResult(result: PoseLandmarkerResult, input: MPImage) {
-        val landmarks = result.landmarks().firstOrNull()
-        val pose = landmarks?.let {
-            Pose(
-                landmarks = it.map { landmark ->
-                    BodyLandmark(
-                        x = landmark.x(),
-                        y = landmark.y(),
-                        z = landmark.z(),
-                        visibility = landmark.visibility().orElse(0f),
-                    )
-                },
-                timestampMs = result.timestampMs(),
-                imageWidth = input.width,
-                imageHeight = input.height,
-            )
+        val pose = result.bodyLandmarks()?.let { landmarks ->
+            Pose(landmarks = landmarks, timestampMs = result.timestampMs(), imageWidth = input.width, imageHeight = input.height)
         }
         onPose(result.timestampMs(), pose)
     }
-
-    private val ModelVariant.assetName: String
-        get() = when (this) {
-            ModelVariant.LITE -> "pose_landmarker_lite.task"
-            ModelVariant.FULL -> "pose_landmarker_full.task"
-        }
 
     private companion object {
         const val TAG = "PoseEstimator"
     }
 }
+
+/** The model file of this variant in the app's assets, from the repository's models/ folder. */
+internal val ModelVariant.assetName: String
+    get() = when (this) {
+        ModelVariant.LITE -> "pose_landmarker_lite.task"
+        ModelVariant.FULL -> "pose_landmarker_full.task"
+    }
+
+/** The 33 landmarks of the one person MediaPipe looks for, or null when it found nobody. */
+internal fun PoseLandmarkerResult.bodyLandmarks(): List<BodyLandmark>? =
+    landmarks().firstOrNull()?.map { landmark ->
+        BodyLandmark(x = landmark.x(), y = landmark.y(), z = landmark.z(), visibility = landmark.visibility().orElse(0f))
+    }

@@ -7,7 +7,7 @@ Turns the author's lat-pulldown videos into landmark recordings (ADR-0014). The 
 ## Two steps
 
 1. **`video_to_recording.py`** (Python) extracts landmarks:
-   - MediaPipe Pose Landmarker runs in video mode, with the same Full model file as the app (`models/pose_landmarker_full.task`).
+   - MediaPipe Pose Landmarker runs in video mode, with one of the model files the app ships: Full by default, as the test fixtures use (`models/pose_landmarker_full.task`), or `--model lite`, the app's fixed variant.
    - The rotation stored in the video is applied, so portrait phone videos come out upright.
    - Each frame is scaled down to fit the app's 480×640 analysis frame, keeping its aspect ratio (1080×1920 becomes 360×640).
    - Timestamps are `round(frame index × 1000 / fps)`.
@@ -52,6 +52,36 @@ tools/video_recordings/.venv/Scripts/python tools/video_recordings/video_to_reco
     --exercise LAT_PULLDOWN --camera-position side --output build/side_correct.csv
 cd android && ./gradlew :analysis-core:analyzeRecordings --args="0.1.0 ../build ../build/side_correct.csv"
 ```
+
+## Phone against desktop (SCRUM-59)
+
+An instrumented test checks that the phone finds the same landmarks as this tool in the same video, before F2 relies on the desktop recordings. It runs MediaPipe in video mode on the phone over every frame of `side_correct.mp4`, with the app's model file and delegate (GPU, or CPU if the phone has none). Each frame is turned upright, scaled to the desktop recording's size and stamped with the desktop frame's timestamp, so the frames pair one to one. The analysis core then computes the primary angle (the elbow) on both sides.
+
+- **Gate:** both sides measure the same elbow, and the 95th percentile of the per-frame elbow angle difference is at most 5°. That is the narrowest margin of the SCRUM-53 checks.
+- **Reported, not deciding:** each landmark's median and P95 difference in pixels of the analysed frame, and the frames where only one side found a person or an angle. The figures go to the failure message and to logcat (tag `PhoneVsDesktop`).
+- **If the gate fails,** report the figures as a finding in SCRUM-55 before F2.
+- **Known differences** besides the platform: the desktop runs MediaPipe 0.10.21 on the CPU and scales with OpenCV's area filter; the phone runs 0.10.26 on the GPU and scales bilinearly.
+
+The desktop references are committed in `android/app/src/androidTest/assets/recordings/`, one per model (`side_correct_full.csv.gz`, `side_correct_lite.csv.gz`). Regenerate them when this tool, the models or the active rules version change:
+
+```sh
+tools/video_recordings/.venv/Scripts/python tools/video_recordings/make_phone_references.py ../video_examples
+```
+
+To run the test, from `android/`, with the phone connected:
+
+```sh
+./gradlew :app:installPlayDebug :app:installPlayDebugAndroidTest
+adb push ../../video_examples/side_correct.mp4 /sdcard/Android/data/io.github.danyelalgo.gymassistant/files/side_correct.mp4
+adb shell am instrument -w -e model LITE io.github.danyelalgo.gymassistant.test/androidx.test.runner.AndroidJUnitRunner
+adb logcat -d -s PhoneVsDesktop
+```
+
+- `model` is `LITE` or `FULL`; without it, the test uses the app's fixed variant. SCRUM-55 runs it again with the variant it chooses.
+- The video goes in the app's own storage, because the test runs in the app's process. Without it the test is skipped, and its message gives the `adb push` command.
+- Don't use `connectedPlayDebugAndroidTest`: it uninstalls the app after the run, which deletes the pushed video.
+- In Git Bash, set `MSYS_NO_PATHCONV=1` first, or the phone paths are rewritten as Windows paths.
+- On Xiaomi phones, turn on **Install via USB** in the developer options, and approve each install on the phone.
 
 ## Manifest
 

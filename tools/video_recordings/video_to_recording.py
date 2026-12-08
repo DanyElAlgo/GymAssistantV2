@@ -1,13 +1,14 @@
 """Extracts a landmark recording from a video (ADR-0014).
 
-Runs MediaPipe Pose Landmarker in video mode, with the same Full model the app uses, over
+Runs MediaPipe Pose Landmarker in video mode, with one of the model files the app ships
+(Full by default, as the test fixtures use; --model lite for the app's fixed variant), over
 every frame of the video, and writes a landmark recording with source "video" in the format
 of docs/landmark-recording.md. The recording holds the raw landmarks only: the analysis step
 (`./gradlew :analysis-core:analyzeRecordings`) fills in framing, primary angle, measured side
 and rules version with the app's own analysis core. make_fixtures.py runs both steps.
 
 Usage:
-    python video_to_recording.py VIDEO --exercise LAT_PULLDOWN --camera-position side --output OUT.csv
+    python video_to_recording.py VIDEO --exercise LAT_PULLDOWN --camera-position side --output OUT.csv [--model lite]
 
 No frame is ever written anywhere: frames are read, analysed in memory and dropped (ADR-0005).
 """
@@ -23,7 +24,11 @@ import cv2
 import mediapipe as mp
 
 REPO = Path(__file__).resolve().parents[2]
-MODEL = REPO / "models" / "pose_landmarker_full.task"
+# The model files the app ships, by the model_variant the recording's header names.
+MODELS = {
+    "FULL": REPO / "models" / "pose_landmarker_full.task",
+    "LITE": REPO / "models" / "pose_landmarker_lite.task",
+}
 PUBSPEC = REPO / "pubspec.yaml"
 
 FORMAT_VERSION = 1
@@ -75,8 +80,15 @@ def landmark_columns() -> list[str]:
     return [f"{name}_{axis}" for name in LANDMARK_NAMES for axis in ("x", "y", "z", "visibility")]
 
 
-def convert(video: Path, exercise: str, camera_position: str, output: Path, participant_code: str = "DEV") -> int:
-    """Writes the recording of `video` to `output` and returns the number of frames."""
+def convert(
+    video: Path,
+    exercise: str,
+    camera_position: str,
+    output: Path,
+    participant_code: str = "DEV",
+    model_variant: str = "FULL",
+) -> int:
+    """Writes the recording of `video`, made with the `model_variant` model, to `output` and returns the number of frames."""
     capture = cv2.VideoCapture(str(video))
     if not capture.isOpened():
         raise SystemExit(f"Cannot open {video}")
@@ -87,7 +99,7 @@ def convert(video: Path, exercise: str, camera_position: str, output: Path, part
         raise SystemExit(f"{video} does not declare its frame rate")
 
     options = mp.tasks.vision.PoseLandmarkerOptions(
-        base_options=mp.tasks.BaseOptions(model_asset_path=str(MODEL)),
+        base_options=mp.tasks.BaseOptions(model_asset_path=str(MODELS[model_variant])),
         running_mode=mp.tasks.vision.RunningMode.VIDEO,
         num_poses=1,
     )
@@ -119,7 +131,7 @@ def convert(video: Path, exercise: str, camera_position: str, output: Path, part
         "camera_position": camera_position,
         "participant_code": participant_code,
         "exercise": exercise,
-        "model_variant": "FULL",
+        "model_variant": model_variant,
         "app_version": app_version(),
         "image_width": size[0],
         "image_height": size[1],
@@ -155,8 +167,11 @@ def main(argv: list[str]) -> None:
     parser.add_argument("--camera-position", required=True, choices=CAMERA_POSITIONS)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--participant-code", default="DEV", help="never a name or an email (default DEV)")
+    parser.add_argument("--model", default="full", choices=[variant.lower() for variant in MODELS], help="the pose model (default full)")
     args = parser.parse_args(argv)
-    frames = convert(args.video, args.exercise, args.camera_position, args.output, args.participant_code)
+    frames = convert(
+        args.video, args.exercise, args.camera_position, args.output, args.participant_code, args.model.upper()
+    )
     print(f"{args.video.name}: {frames} frames -> {args.output}")
 
 
