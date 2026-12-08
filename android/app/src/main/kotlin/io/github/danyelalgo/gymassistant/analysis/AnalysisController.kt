@@ -35,7 +35,10 @@ class AnalysisController(
     private val mainHandler = Handler(Looper.getMainLooper())
     private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val estimator = PoseEstimator(activity, ::onPose)
-    private val variantSelector = ModelVariantSelector()
+    // Chosen once, as the controller is created, so a set never changes model (SCRUM-58).
+    private val modelChoice = PoseModelChoice(::readModelVariantOverride) { value ->
+        Log.w(TAG, "Ignoring the invalid pose model override \"$value\"; using ${ModelVariant.FIXED}")
+    }
 
     private var view: CameraPreviewView? = null
     @Volatile private var capture: CameraCapture? = null
@@ -43,7 +46,6 @@ class AnalysisController(
     // Main thread only. Each start and release begins a new generation, so callbacks from a
     // start that was since released do nothing.
     private var cameraGeneration = 0
-    private var requestedVariant: ModelVariant? = null
     private var measuring = false
 
     private val measurementLock = Any()
@@ -103,7 +105,7 @@ class AnalysisController(
             try {
                 val capture = capture ?: CameraCapture(providerFuture.get(), analysisExecutor).also { capture = it }
                 capture.start(activity as LifecycleOwner, view.previewView, ::onFrame)
-                openModel(variantSelector.variant) {
+                openModel(modelChoice.variant) {
                     // Measure from the moment the model can analyse, so its loading time is not counted.
                     if (generation == cameraGeneration) startMeasuring()
                 }
@@ -147,7 +149,7 @@ class AnalysisController(
                 SetStart(
                     config = config,
                     measuredSide = session.lastResult?.measuredSide,
-                    modelVariant = estimator.variant ?: variantSelector.variant,
+                    modelVariant = estimator.variant ?: modelChoice.variant,
                     analysisSize = analysisSize,
                     fps = CameraCapture.FRAME_RATE.toDouble(),
                     clockMs = capture.clockMs,
@@ -178,7 +180,6 @@ class AnalysisController(
         stopMeasuring()
         measuring = false
         capture?.stop()
-        requestedVariant = null
         analysisExecutor.execute { estimator.close() }
         view?.skeleton?.show(null, null, null, null)
         analysisSize = null
@@ -200,7 +201,7 @@ class AnalysisController(
     }
 
     // CameraX stops delivering frames while the activity is stopped; seconds without the camera
-    // would read as 0 fps and wrongly push the model to Lite.
+    // would read as 0 fps.
     override fun onStop(owner: LifecycleOwner) {
         stopMeasuring()
     }
@@ -278,8 +279,7 @@ class AnalysisController(
     }
 
     /** Loads [variant] on the analysis thread, then runs [onReady] on the main thread. */
-    private fun openModel(variant: ModelVariant, onReady: () -> Unit = {}) {
-        requestedVariant = variant
+    private fun openModel(variant: ModelVariant, onReady: () -> Unit) {
         analysisExecutor.execute {
             try {
                 estimator.open(variant)
@@ -309,14 +309,8 @@ class AnalysisController(
             val sample = synchronized(measurementLock) { monitor?.sample(clock()) } ?: return
             lastFps = sample.fps
             // The performance log of HU-08: numbers only, never images.
-            Log.i(TAG, "performance fps=%.1f latency_ms=%s variant=%s".format(Locale.ROOT, sample.fps, sample.latencyMs, requestedVariant))
+            Log.i(TAG, "performance fps=%.1f latency_ms=%s variant=%s".format(Locale.ROOT, sample.fps, sample.latencyMs, estimator.variant))
             emitter.emitPerformance(sample)
-            val variant = variantSelector.onSample(sample.fps)
-            // A set, and its landmark recording, is analysed with one model: a switch waits for its end.
-            if (variant != requestedVariant && activeSet == null) {
-                Log.i(TAG, "Median fps below ${ModelVariantSelector.MIN_FPS}: switching to $variant")
-                openModel(variant)
-            }
             mainHandler.postDelayed(this, SAMPLE_PERIOD_MS)
         }
     }
