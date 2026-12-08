@@ -83,6 +83,16 @@ adb logcat -d -s PhoneVsDesktop
 - In Git Bash, set `MSYS_NO_PATHCONV=1` first, or the phone paths are rewritten as Windows paths.
 - On Xiaomi phones, turn on **Install via USB** in the developer options, and approve each install on the phone.
 
+## Lite against Full (SCRUM-55)
+
+The model-variant ADR reports how far the elbow angle moves between the two models on the same videos. `compare_variants.py` converts every video of the manifest that has a person with Full and with Lite, analyses both with the active rules version, and prints a Markdown table: per video, each model's measured side and the median, P95 and largest per-frame difference of the primary angle, then the same over all videos measured on the same side with both models, pooled. The recordings stay in a temporary directory.
+
+```sh
+tools/video_recordings/.venv/Scripts/python tools/video_recordings/compare_variants.py ../video_examples > lite-vs-full.md
+```
+
+Its progress goes to standard error. Running MediaPipe twice over every video takes about 15 minutes.
+
 ## Manifest
 
 `manifest.json` is the hand-written ground truth for each video:

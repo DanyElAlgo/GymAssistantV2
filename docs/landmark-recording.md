@@ -62,3 +62,17 @@ The research build records every set from `startSet` to `stopSet`, one row per f
 - **File**: gzipped, in the app's private storage under `files/recordings/`, named after the set's local start time, participant code and exercise: `20261203-101722_DEV_LAT_PULLDOWN.csv.gz`. While the set runs the file ends in `.part`, and it is never listed or exported that way. The research settings list the recordings and export them all through the Android share sheet, then offer to delete them.
 - **Header**: `source` is `app`. `camera_position` is the one P07 recommends for the exercise (`oblique` for the leg press, `side` for the other two); the app cannot tell where the phone actually stands. `participant_code` comes from the research settings: letters, digits, `-` and `_`, up to 12 characters, as long as the account's `research_code` (Diseño §8). `measured_side` is the side fixed for the set: the one P08 chose, or, for a set started before framing was valid, the one chosen during the set; the header is written once it is known. `model_variant` is the model actually loaded, and it holds for the whole set: the app analyses with one fixed variant, which the research build's `debug.gymassistant.model` system property (`full` or `lite`, set with `adb shell setprop`) replaces when the app starts; an invalid value is ignored with a warning in the log. `fps` is the frame rate the camera is asked for (30): with the latest-frame strategy, fewer frames may be analysed, so the timestamps are the reference. `app_version` is the `pubspec.yaml` version, without the research build's `-research` suffix.
 - **Beep**: when recording starts, a 200 ms tone plays (`ToneGenerator`, `TONE_PROP_BEEP`), and `beep_timestamp_ms` holds the moment it was asked to play, on the frames' clock; the sound starts a few milliseconds later. It is empty if the phone could not play it. No beep plays when recording is off.
+
+## Set frame rate
+
+A research-build recording has one row per frame analysed during the set, so its timestamps measure the set frame rate (GLOSSARY) that RNF-02 and RNF-03 are judged on (SCRUM-55). From `android/`:
+
+```sh
+./gradlew :analysis-core:setFrameRates --args="C:/path/to/exported/recordings"
+```
+
+It takes recordings or directories of them, with absolute paths, and prints a Markdown table: per set, its exercise, model, frames, span from first to last frame, set frame rate, and how many whole seconds had fewer than 15 frames analysed. Then, per model, whether every set reached 15.
+
+- The set frame rate is the set's mean: frames analysed divided by the set's duration. A recording holds no start or stop time, so the duration is estimated as the span from the first frame to the last plus one mean frame interval, which makes the rate (frames − 1) ÷ span. It alone decides whether a set reaches 15.
+- Seconds are counted from the first frame, and the last, partial second is left out. Slow seconds are reported alongside the mean, not judged one by one.
+- Latency is not in the recordings. It comes from the app's once-a-second performance log.
