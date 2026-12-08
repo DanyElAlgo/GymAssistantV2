@@ -72,13 +72,57 @@ The remaining explanation is that the GPU is the limit. MediaPipe runs the model
 
 It could not be confirmed, because the GPU clock is unreadable without root (`/sys/class/devfreq/*mali*`, `/proc/gpufreqv2` and `/sys/kernel/ged` all return permission denied).
 
-Untested lever: feeding MediaPipe a smaller image than the 640×480 of ADR-0011. It would cut the upload and preprocessing, but not the model, which works at 256×256 regardless.
+A lever tested since: feeding MediaPipe a smaller image than the 640×480 of ADR-0011. It cuts the upload and preprocessing, but not the model, which works at 256×256 regardless. See [Analysis input size](#analysis-input-size-2026-12-08) below.
 
 ## Also found
 
 - **The switch to Lite can miss a whole set.** Since SCRUM-54, the switch from Full to Lite waits for the set to end, so that a set and its recording use one model. If a set starts before the selector's first five-second window, it runs entirely on Full at about 14 fps. One diagnosis set did.
 - **The camera slows during a set while the preview is shown.** It delivered 16–20 frames per second with the preview against 30 with it hidden. MediaPipe takes fewer frames than either for now, but this becomes the next limit once MediaPipe is faster.
 - **Latency stays within RNF-01** (≤ 300 ms): the per-second medians in the performance log stayed at about 190–230 ms.
+
+## Analysis input size (2026-12-08)
+
+SCRUM-57 asked whether feeding MediaPipe a smaller image than 640×480 raises the set frame rate. The prototype lives on the branch `prototype/analysis-input-size` (`e1db3ec`), never merged. Its README describes how to rerun it.
+
+### Method
+
+- Same setup as above: profile build of the research flavor, lat pulldown sets without the machine, the phone on USB.
+- A system property set the long side of the image MediaPipe got to 640, 480 or 320, so the frames were 480×640, 360×480 or 240×320 upright. Another property pinned the model for the whole set.
+- The camera kept capturing 640×480, and each frame was scaled down on the analysis thread before MediaPipe. Scaling took 3–5 ms per frame, a cost a camera asked for the smaller size would not have. Latencies below include it.
+- One set per model, each with six 40 s phases in the order 640, 480, 320, 640, 480, 320. The first 3 s of each phase were dropped. The set frame rate of each size is the frames analysed over its kept seconds. Its latency is the median of the per-second medians, weighted by each second's frames.
+- Both sets ran on the GPU delegate.
+
+### Results
+
+GPU + Lite:
+
+| Input | Set frame rate (phases) | Median latency | Camera fps |
+| --- | --- | --- | --- |
+| 640 | 15.6 (15.7, 15.4) | 203 ms | 25.0 |
+| 480 | **18.9** (19.0, 18.7) | 178 ms | 27.8 |
+| 320 | 17.0 (16.7, 17.3) | 183 ms | 26.9 |
+
+GPU + Full:
+
+| Input | Set frame rate (phases) | Median latency | Camera fps |
+| --- | --- | --- | --- |
+| 640 | 13.1 (12.1, 14.1) | 206 ms | 26.1 |
+| 480 | 13.9 (13.6, 14.1) | 207 ms | 27.9 |
+| 320 | 13.9 (13.8, 14.1) | 205 ms | 28.0 |
+
+- **Lite gains at 480.** Both rounds rank the sizes the same way: 480 first, then 320, then 640. At 480 the set frame rate rises by 3.3 fps (+21 %) and latency falls by 25 ms, even with the scaling cost. 320 gains less than 480, so there is no reason to go lower.
+- **The drops remain.** Every size had seconds at about 10 fps (minimum 9.6 fps with Lite). A smaller input raises the mean but does not remove the two levels described above.
+- **Full does not gain.** Its only gain is in the first round, whose 640 phase opened the set at 12.1. In the second round all three sizes ran at 14.1. Full stays below 15 at every size, so its limit is the model, not the input.
+- **The primary angle stays usable.** In both recordings, every phase of every size had a pose and valid framing in 100 % of frames. The mean visibility of the elbow angle's three landmarks was the same at every size (0.98 with Lite, 0.96–0.97 with Full). The frame-to-frame jitter of the raw elbow and of the angle did not grow at the smaller sizes, except slightly at 320 with Full (1.21 px against 0.84 px at 480). Plotted over the set, the repetitions look equally clean at every size.
+- **The camera is not the next limit yet.** With the preview shown, it delivered 25–28 frames per second in these sets, against 16–20 in the earlier diagnosis sets. At 480 with Lite, it stays about 9 fps ahead of the analysis.
+
+### Recommendation
+
+Analyse 480×360 (360×480 upright) frames with Lite. For SCRUM-55:
+
+- **ADR-0011** would ask CameraX for 480×360 analysis frames instead of 640×480. `docs/landmark-recording.md` would then give 360×480 as the app's `image_width` × `image_height`.
+- **Check the delivered size.** The front camera may not offer 480×360. If CameraX falls back to another size, `capabilities` reports it in `analysis_width` and `analysis_height`.
+- **Limits of this test.** It rests on one set per model, and it drops only 3 s at each phase start. A set at 480 in production, with no scaling, should be measured before ADR-0011 changes.
 
 ## For the spec author
 
