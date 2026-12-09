@@ -16,7 +16,7 @@ data class VideoTrack(val storedWidth: Int, val storedHeight: Int, val rotationD
  * tool's recording of the same video (SCRUM-59): each frame upright, scaled to the recording's
  * analysed size, and stamped with the timestamp of the recording's frame at the same index.
  *
- * The size follows `video_to_recording.py`: the largest size within the app's 480×640 analysis
+ * The size follows `video_to_recording.py`: the largest size within the desktop tool's 480×640
  * frame that keeps the video's aspect ratio, rounded as Python rounds, never enlarged.
  */
 class VideoFramePlan private constructor(
@@ -42,8 +42,8 @@ class VideoFramePlan private constructor(
     }
 
     companion object {
-        private const val APP_ANALYSIS_WIDTH = 480
-        private const val APP_ANALYSIS_HEIGHT = 640
+        private const val ANALYSIS_FRAME_WIDTH = 480
+        private const val ANALYSIS_FRAME_HEIGHT = 640
 
         /**
          * The plan for [track] against the desktop [reference] of the same video. Fails when the
@@ -53,7 +53,7 @@ class VideoFramePlan private constructor(
             val quarterTurn = track.rotationDegrees % 180 != 0
             val width = if (quarterTurn) track.storedHeight else track.storedWidth
             val height = if (quarterTurn) track.storedWidth else track.storedHeight
-            val scale = min(min(APP_ANALYSIS_WIDTH.toDouble() / width, APP_ANALYSIS_HEIGHT.toDouble() / height), 1.0)
+            val scale = min(min(ANALYSIS_FRAME_WIDTH.toDouble() / width, ANALYSIS_FRAME_HEIGHT.toDouble() / height), 1.0)
             // Half to even, as Python's round().
             val analysisWidth = round(width * scale).toInt()
             val analysisHeight = round(height * scale).toInt()

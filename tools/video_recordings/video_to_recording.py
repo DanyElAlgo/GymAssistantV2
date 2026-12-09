@@ -33,9 +33,10 @@ PUBSPEC = REPO / "pubspec.yaml"
 
 FORMAT_VERSION = 1
 
-# The app analyses CameraX's 640x480 stream upright, so frames are 480 wide and 640 tall.
-APP_ANALYSIS_WIDTH = 480
-APP_ANALYSIS_HEIGHT = 640
+# Videos are fitted into a 480x640 upright frame, the app's analysis size until SCRUM-55. The app
+# now analyses 360x480; the fixtures keep this size until F2 revisits them (ADR-0015).
+ANALYSIS_FRAME_WIDTH = 480
+ANALYSIS_FRAME_HEIGHT = 640
 
 EXERCISES = ("LEG_PRESS_45", "LAT_PULLDOWN", "LEG_EXTENSION")
 CAMERA_POSITIONS = ("side", "oblique", "front")
@@ -55,12 +56,12 @@ DECIMALS = 4
 
 
 def analysis_size(width: int, height: int) -> tuple[int, int]:
-    """The largest size within the app's analysis frame that keeps the video's aspect ratio.
+    """The largest size within the 480x640 analysis frame that keeps the video's aspect ratio.
 
     A 1080x1920 portrait video becomes 360x640: the same height as the app's frame, and the
     whole field of view. Videos are never enlarged.
     """
-    scale = min(APP_ANALYSIS_WIDTH / width, APP_ANALYSIS_HEIGHT / height, 1.0)
+    scale = min(ANALYSIS_FRAME_WIDTH / width, ANALYSIS_FRAME_HEIGHT / height, 1.0)
     return round(width * scale), round(height * scale)
 
 

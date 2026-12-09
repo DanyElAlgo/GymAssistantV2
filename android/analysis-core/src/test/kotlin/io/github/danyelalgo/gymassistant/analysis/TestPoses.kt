@@ -19,7 +19,7 @@ internal fun config(exercise: Exercise) = ExerciseConfig(
 internal fun everyTenthOfASecond(range: LongRange, poseAt: (Long) -> Pose?): List<Pose?> =
     range.step(100).map(poseAt)
 
-/** The analysed frame, upright: CameraX's 640×480 analysis stream in portrait. */
+/** An upright 480×640 analysed frame, the app's size until SCRUM-55 and close to the desktop tool's. */
 internal const val FRAME_WIDTH = 480
 internal const val FRAME_HEIGHT = 640
 

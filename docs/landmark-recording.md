@@ -29,7 +29,7 @@ pandas reads one with `pd.read_csv(path, comment="#")`.
 | `rules_version` | no | The rules version the analysis used, such as `0.1.0`. Empty if not analysed. |
 | `model_variant` | yes | The pose model: `FULL` or `LITE`. |
 | `app_version` | yes | The app's version (`pubspec.yaml`), such as `1.0.0+1`. For `video`, the version whose analysis core and model processed it. |
-| `image_width`, `image_height` | yes | The analysed frame's upright size in pixels: 480×640 in the app, 360×640 for the author's 1080×1920 videos. |
+| `image_width`, `image_height` | yes | The analysed frame's upright size in pixels, as delivered: 360×480 in the app (480×640 before SCRUM-55), 360×640 for the author's 1080×1920 videos. |
 | `fps` | yes | The capture's frame rate. |
 | `beep_timestamp_ms` | no | When the synchronisation beep played, on the frames' clock. Empty when none played, as in `video` recordings. |
 
