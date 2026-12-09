@@ -22,7 +22,9 @@ import java.util.concurrent.Executor
 
 /**
  * CameraX capture from the front camera (ADR-0011): a mirrored 1280×720 preview for the user
- * and 640×480 frames at 30 fps for analysis, keeping only the latest frame.
+ * and 480×360 frames at 30 fps for analysis, keeping only the latest frame. 480×360 is the size
+ * SCRUM-57 measured fastest with Lite; if the camera does not offer it, CameraX takes the
+ * closest 4:3 size, which `capabilities` reports.
  *
  * Analysis frames arrive upright and unmirrored on [analysisExecutor], with their capture time
  * in milliseconds on [clockMs], and are never kept after `onFrame` returns (ADR-0005).
@@ -109,7 +111,7 @@ class CameraCapture(
         /** The frame rate the camera is asked for, in both streams. */
         const val FRAME_RATE = 30
         private val PREVIEW_SIZE = Size(1280, 720)
-        private val ANALYSIS_SIZE = Size(640, 480)
+        private val ANALYSIS_SIZE = Size(480, 360)
         private val TARGET_FPS = Range(FRAME_RATE, FRAME_RATE)
     }
 }

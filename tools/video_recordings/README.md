@@ -9,7 +9,7 @@ Turns the author's lat-pulldown videos into landmark recordings (ADR-0014). The 
 1. **`video_to_recording.py`** (Python) extracts landmarks:
    - MediaPipe Pose Landmarker runs in video mode, with one of the model files the app ships: Full by default, as the test fixtures use (`models/pose_landmarker_full.task`), or `--model lite`, the app's fixed variant.
    - The rotation stored in the video is applied, so portrait phone videos come out upright.
-   - Each frame is scaled down to fit the app's 480×640 analysis frame, keeping its aspect ratio (1080×1920 becomes 360×640).
+   - Each frame is scaled down to fit a 480×640 frame, keeping its aspect ratio (1080×1920 becomes 360×640). That was the app's analysis size until SCRUM-55; the app now analyses 360×480, and the fixtures keep 480×640 until F2 revisits them (ADR-0015).
    - Timestamps are `round(frame index × 1000 / fps)`.
    - It writes a recording with the raw landmarks and no analysis.
 2. **`:analysis-core:analyzeRecordings`** (Kotlin, Gradle) completes each recording with the app's own analysis core and the active rules file, as described under "Analysis" in the format doc, then writes it gzipped. The analysis therefore has one implementation, the app's.
