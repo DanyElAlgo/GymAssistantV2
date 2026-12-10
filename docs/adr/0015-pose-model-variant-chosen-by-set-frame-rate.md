@@ -38,11 +38,18 @@ At 640×480:
 
 Lite on the leg press was slow for a reason other than detection: its frame rate stayed as low in the seconds with framing 90 % valid or more, and the camera still delivered 30 fps (gaps of 33 ms between analysed frames in every set). Lite simply took about 40 ms more per frame than the day before. RNF-01 held in every set, at 180–245 ms. With one day per exercise, it can't be told whether the cause is the exercise or the phone's state that day.
 
-Lite at 360×480, scaled:
+Lite at 360×480, scaled, all recorded on 2026-12-10 in sets of about 3 minutes:
 
 | Exercise | Variant | Set | Set frame rate | Seconds below 15 | Median latency |
 | --- | --- | --- | --- | --- | --- |
-| [TBD] | | | | | |
+| Lat pulldown | Lite | `20261210-171750` | 15.9 | 56 of 179 (31.3 %) | 196 ms |
+| Lat pulldown | Lite | `20261210-172139` | 17.1 | 31 of 179 (17.3 %) | 188 ms |
+| Leg extension | Lite | `20261210-172728` | 16.6 | 46 of 179 (25.7 %) | 191 ms |
+| Leg extension | Lite | `20261210-173110` | 16.6 | 40 of 179 (22.3 %) | 195 ms |
+| Leg press | Lite | `20261210-174015` | 15.8 | 67 of 179 (37.4 %) | 199 ms |
+| Leg press | Lite | `20261210-174419` | 14.2 | 100 of 179 (55.9 %) | 228 ms |
+
+Five of the six sets reach 15; the second leg press set doesn't. RNF-01 holds in all of them. Against the sets at 640×480, Lite's lowest set rose from 11.7 to 14.2 and its sets reaching 15 from four of seven to five of six, but the lat pulldown sets came out lower (16.5 against 17.6 on average). The sets at the two sizes were recorded on different days, so they don't isolate the size; SCRUM-57's phases within one set remain the measurement of it.
 
 **RNF-03:** one continuous session of at least 15 minutes with the candidate variant, the camera on throughout, and sets and rests of all three exercises as in a real workout. It passes if the app never closes and every set reaches a set frame rate of 15. **[TBD: duration, sets, set frame rates, whether the app stayed up.]**
 
@@ -62,7 +69,7 @@ Before these sets:
 
 - `ModelVariant.FIXED` is set to the chosen variant. `debug.gymassistant.model` stays a measurement-only override (ADR-0013).
 - **Fixtures stay Full and 360×640 through F1.** The desktop tool still fits videos into 480×640, the app's size before ADR-0011's amendment. F2's spec decides, with these figures, whether the fixtures move to the chosen variant and the app's 360×480. It also decides how the counting tests handle `side_correct`. Until then, F2's lat-pulldown tests run on a model and a size the app doesn't use.
-- **RNF-02** is reported as met or not met with the comparison sets and the share of seconds below 15. Its target stays at 15. **[TBD]**
+- **RNF-02**, with Lite at 360×480: met on the lat pulldown and the leg extension, not met on the leg press, where one of two sets reached 14.2 with 55.9 % of its seconds below 15. The sets were simulated without machines, so the real leg press may behave otherwise; F4 measures it on the machine. The target stays at 15. **[TBD: the RNF-03 session's sets.]**
 - The thesis edits this needs are listed in SCRUM-55 and left to the author.
 
 Source: Análisis RNF-01, RNF-02, RNF-03; SCRUM-55, SCRUM-57, SCRUM-58, SCRUM-59.
