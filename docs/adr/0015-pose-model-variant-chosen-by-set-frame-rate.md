@@ -8,13 +8,37 @@ status: proposed
 
 The app ships the MediaPipe Pose Landmarker Lite and Full models and analyses with one fixed variant, `ModelVariant.FIXED`, so every set of a workout session and a participant's pretest and posttest use one model (SCRUM-58). The variant is chosen by a rule written before measuring, so the measurements can't bend it: **Full if its set frame rate is 15 or more in every comparison set; otherwise Lite. If Lite doesn't reach 15 either, Lite is chosen anyway, as the faster one, and RNF-02 is reported as not met.** RNF-01 (median latency ≤ 300 ms) has to hold with the variant chosen; if it doesn't, that is a finding. Accuracy does not enter the rule. What the chosen variant costs in accuracy is recorded below as a limitation.
 
-**Chosen: [TBD].**
+**Chosen: Lite.** Full fell below 15 in all six of its comparison sets.
 
 ## Measurements
 
 Every measurement is on the reference phone, a Redmi 13 on Android 15, with the research build as a profile build and the GPU delegate. The set frame rate (GLOSSARY) is a set's frames analysed divided by its duration, from its landmark recording (`:analysis-core:setFrameRates`). Latency is the median of the performance log's per-second medians.
 
-**Comparison sets** at 480×360 (ADR-0011), about two per exercise with each variant, chosen with `debug.gymassistant.model`:
+**Comparison sets**, about two per exercise with each variant, chosen with `debug.gymassistant.model`. The lat pulldown and leg extension sets were recorded on 2026-12-09, the leg press sets on 2026-12-10.
+
+The first sets were meant to run at 480×360, but every recording reports 640×480. The front camera's 4:3 YUV sizes are 640×480 and 320×240, so CameraX fell back to 640×480. The app now asks for 640×480 and scales each frame down to 360×480 (ADR-0011), and Lite is measured again at that size. Full is not, because its result can't change the choice: it stayed below 15 at 640×480 in every set, and at 360×480 it reached 13.9 in SCRUM-57.
+
+At 640×480:
+
+| Exercise | Variant | Set | Set frame rate | Seconds below 15 | Median latency |
+| --- | --- | --- | --- | --- | --- |
+| Lat pulldown | Lite | `20261209-184635` | 17.2 | 51 of 209 (24.4 %) | 186 ms |
+| Lat pulldown | Lite | `20261209-185437` | 18.0 | 36 of 213 (16.9 %) | 180 ms |
+| Lat pulldown | Full | `20261209-185100` | 12.7 | 131 of 186 (70.4 %) | 205 ms |
+| Lat pulldown | Full | `20261209-185843` | 12.7 | 291 of 335 (86.9 %) | 210 ms |
+| Leg extension | Lite | `20261209-191107` | 17.0 | 45 of 214 (21.0 %) | 186 ms |
+| Leg extension | Lite | `20261209-192038` | 15.1 | 175 of 417 (42.0 %) | 201 ms |
+| Leg extension | Full | `20261209-191519` | 12.9 | 242 of 292 (82.9 %) | 208 ms |
+| Leg extension | Full | `20261209-192810` | 12.1 | 236 of 276 (85.5 %) | 213 ms |
+| Leg press | Lite | `20261210-111437` | 13.9 | 87 of 147 (59.2 %) | 225 ms |
+| Leg press | Lite | `20261210-112333` | 11.7 | 49 of 55 (89.1 %) | 245 ms |
+| Leg press | Lite | `20261210-113259` | 13.6 | 79 of 123 (64.2 %) | 223 ms |
+| Leg press | Full | `20261210-112921` | 11.8 | 103 of 120 (85.8 %) | 221 ms |
+| Leg press | Full | `20261210-113542` | 11.7 | 109 of 117 (93.2 %) | 222 ms |
+
+Lite on the leg press was slow for a reason other than detection: its frame rate stayed as low in the seconds with framing 90 % valid or more, and the camera still delivered 30 fps (gaps of 33 ms between analysed frames in every set). Lite simply took about 40 ms more per frame than the day before. RNF-01 held in every set, at 180–245 ms. With one day per exercise, it can't be told whether the cause is the exercise or the phone's state that day.
+
+Lite at 360×480, scaled:
 
 | Exercise | Variant | Set | Set frame rate | Seconds below 15 | Median latency |
 | --- | --- | --- | --- | --- | --- |
@@ -30,6 +54,7 @@ Before these sets:
 
 - **Simulated sets.** There are no machines yet. The sets are a lat pulldown with a band or a stick from the side, a leg extension on a chair from the side, and a simulated leg press seated in the oblique position. The confirmation on the real machines joins the F4 calibration.
 - **One phone.** The Redmi 13 is the only reference phone.
+- **Leg press detection.** In the simulated leg press sets, the author saw both variants lose the legs while bent, and Full follow extended legs better than Lite. This was observed on screen, not measured; the F2 counting tests and the F4 calibration should check it.
 - **Lite's accuracy.** On the author's videos, analysed on the desktop, Lite moves the elbow angle away from Full by a P95 of 4–9° from the oblique position and 23–62° from the side (largest 159°), pooled P95 19.9° over 11 076 frames (`compare_variants.py`). With the fixtures made with Lite, one F1 check fails: in `side_correct`, two pulls bottom out at 91–95° with Lite against 55–85° with Full, so 6 elbow cycles of 8 are counted.
 - **Phone against desktop (SCRUM-59).** On the phone, Lite misses the 5° gate: P95 6.92°, largest 31.39°. Full passes it with a P95 of 3.58°. **[TBD: the rerun with the chosen variant.]**
 

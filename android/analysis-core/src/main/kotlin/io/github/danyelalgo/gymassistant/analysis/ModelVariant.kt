@@ -10,7 +10,7 @@ enum class ModelVariant {
          * The variant the app analyses with, chosen by measuring on the reference phone (RNF-02)
          * rather than from the frame rate while the app runs, so that every set of a workout
          * session, and a participant's pretest and posttest (ADR-0007), are measured with one
-         * model. Lite until SCRUM-55 fixes it from those measurements.
+         * model. Lite, because Full fell below a set frame rate of 15 on the reference phone (ADR-0015).
          */
         val FIXED = LITE
 
