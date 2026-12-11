@@ -1,10 +1,8 @@
 ---
-status: proposed
+status: accepted
 ---
 
 # The pose model variant is chosen by the set frame rate on the reference phone
-
-> **Draft (SCRUM-55).** The one gap left, marked **[TBD]**, is the SCRUM-59 rerun with Lite. The status becomes `accepted` once it is filled.
 
 The app ships the MediaPipe Pose Landmarker Lite and Full models and analyses with one fixed variant, `ModelVariant.FIXED`, so every set of a workout session and a participant's pretest and posttest use one model (SCRUM-58). The variant is chosen by a rule written before measuring, so the measurements can't bend it: **Full if its set frame rate is 15 or more in every comparison set; otherwise Lite. If Lite doesn't reach 15 either, Lite is chosen anyway, as the faster one, and RNF-02 is reported as not met.** RNF-01 (median latency ≤ 300 ms) has to hold with the variant chosen; if it doesn't, that is a finding. Accuracy does not enter the rule. What the chosen variant costs in accuracy is recorded below as a limitation.
 
@@ -65,7 +63,7 @@ Before these sets:
 - **One phone.** The Redmi 13 is the only reference phone.
 - **Leg press detection.** In the simulated leg press sets, the author saw both variants lose the legs while bent, and Full follow extended legs better than Lite. This was observed on screen, not measured; the F2 counting tests and the F4 calibration should check it.
 - **Lite's accuracy.** On the author's videos, analysed on the desktop, Lite moves the elbow angle away from Full by a P95 of 4–9° from the oblique position and 23–62° from the side (largest 159°), pooled P95 19.9° over 11 076 frames (`compare_variants.py`). With the fixtures made with Lite, one F1 check fails: in `side_correct`, two pulls bottom out at 91–95° with Lite against 55–85° with Full, so 6 elbow cycles of 8 are counted.
-- **Phone against desktop (SCRUM-59).** On the phone, Lite misses the 5° gate: P95 6.92°, largest 31.39°. Full passes it with a P95 of 3.58°. **[TBD: the rerun with the chosen variant.]**
+- **Phone against desktop (SCRUM-59).** On the phone, Lite misses the 5° gate: P95 6.92°, largest 31.39°. Full passes it with a P95 of 3.58°. Rerun on 2026-12-11 with the fixed variant, Lite, without overriding the model: the same P95 6.92° and largest 31.39°, over 1350 of 1410 frames, with the right side measured on both. The differences sit in the far arm and leg (left wrist P95 51.9 px, left ankle 24.5 px); the measured right arm stays within 6.2 px. This is an F2 risk: the desktop fixtures are Full, and the app's Lite reads the elbow differently.
 
 ## Consequences
 
