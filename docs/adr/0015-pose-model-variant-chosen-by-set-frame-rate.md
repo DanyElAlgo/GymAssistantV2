@@ -4,7 +4,7 @@ status: proposed
 
 # The pose model variant is chosen by the set frame rate on the reference phone
 
-> **Draft (SCRUM-55).** Gaps marked **[TBD]** are filled after the comparison sets and the RNF-03 session. The status becomes `accepted` then.
+> **Draft (SCRUM-55).** The one gap left, marked **[TBD]**, is the SCRUM-59 rerun with Lite. The status becomes `accepted` once it is filled.
 
 The app ships the MediaPipe Pose Landmarker Lite and Full models and analyses with one fixed variant, `ModelVariant.FIXED`, so every set of a workout session and a participant's pretest and posttest use one model (SCRUM-58). The variant is chosen by a rule written before measuring, so the measurements can't bend it: **Full if its set frame rate is 15 or more in every comparison set; otherwise Lite. If Lite doesn't reach 15 either, Lite is chosen anyway, as the faster one, and RNF-02 is reported as not met.** RNF-01 (median latency ≤ 300 ms) has to hold with the variant chosen; if it doesn't, that is a finding. Accuracy does not enter the rule. What the chosen variant costs in accuracy is recorded below as a limitation.
 
@@ -51,7 +51,9 @@ Lite at 360×480, scaled, all recorded on 2026-12-10 in sets of about 3 minutes:
 
 Five of the six sets reach 15; the second leg press set doesn't. RNF-01 holds in all of them. Against the sets at 640×480, Lite's lowest set rose from 11.7 to 14.2 and its sets reaching 15 from four of seven to five of six, but the lat pulldown sets came out lower (16.5 against 17.6 on average). The sets at the two sizes were recorded on different days, so they don't isolate the size; SCRUM-57's phases within one set remain the measurement of it.
 
-**RNF-03:** one continuous session of at least 15 minutes with the candidate variant, the camera on throughout, and sets and rests of all three exercises as in a real workout. It passes if the app never closes and every set reaches a set frame rate of 15. **[TBD: duration, sets, set frame rates, whether the app stayed up.]**
+**RNF-03:** planned as one continuous session of at least 15 minutes with the candidate variant, the camera on throughout, and sets and rests of all three exercises as in a real workout. It passes if the app never closes and every set reaches a set frame rate of 15.
+
+It was run on 2026-12-10 as a single lat pulldown set of 15.9 minutes (`20261210-182341`), with Lite at 360×480. The camera was on for about 18 minutes, from P08 to the end of the set, and the app ran as one process throughout. The set frame rate was 15.4, with 328 of 954 seconds (34.4 %) below 15. Over 3-minute blocks it stayed between 14.8 and 15.9 with no downward trend, so no sign of the phone slowing as it warmed. Median latency was 197 ms, above 300 ms in 2 seconds of 937. **RNF-03 is met for this session.** It covers one exercise without rests, though, not the planned workout: the leg press, where a Lite set reached 14.2, was not run for 15 minutes.
 
 Before these sets:
 - **Diagnosis (2026-12-07, `docs/fps-diagnosis-redmi-13.md`).** MediaPipe is the bottleneck, at 90–190 ms per frame. Standing still at 640×480: Full 14 fps, Lite 18 fps. During a set, Lite jumps between about 20–25 and 10–12 fps. The GPU's clock is the likely cause, but it can't be read without root.
@@ -69,7 +71,7 @@ Before these sets:
 
 - `ModelVariant.FIXED` is set to the chosen variant. `debug.gymassistant.model` stays a measurement-only override (ADR-0013).
 - **Fixtures stay Full and 360×640 through F1.** The desktop tool still fits videos into 480×640, the app's size before ADR-0011's amendment. F2's spec decides, with these figures, whether the fixtures move to the chosen variant and the app's 360×480. It also decides how the counting tests handle `side_correct`. Until then, F2's lat-pulldown tests run on a model and a size the app doesn't use.
-- **RNF-02**, with Lite at 360×480: met on the lat pulldown and the leg extension, not met on the leg press, where one of two sets reached 14.2 with 55.9 % of its seconds below 15. The sets were simulated without machines, so the real leg press may behave otherwise; F4 measures it on the machine. The target stays at 15. **[TBD: the RNF-03 session's sets.]**
+- **RNF-02**, with Lite at 360×480: met on the lat pulldown and the leg extension, not met on the leg press, where one of two sets reached 14.2 with 55.9 % of its seconds below 15. The sets were simulated without machines, so the real leg press may behave otherwise; F4 measures it on the machine. The RNF-03 set, a lat pulldown, agrees at 15.4. The target stays at 15.
 - The thesis edits this needs are listed in SCRUM-55 and left to the author.
 
 Source: Análisis RNF-01, RNF-02, RNF-03; SCRUM-55, SCRUM-57, SCRUM-58, SCRUM-59.
