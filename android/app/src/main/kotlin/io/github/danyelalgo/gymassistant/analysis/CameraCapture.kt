@@ -19,12 +19,13 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.lifecycle.LifecycleOwner
 import java.util.concurrent.Executor
+import kotlin.math.roundToInt
 
 /**
  * CameraX capture from the front camera (ADR-0011): a mirrored 1280×720 preview for the user
- * and 480×360 frames at 30 fps for analysis, keeping only the latest frame. 480×360 is the size
- * SCRUM-57 measured fastest with Lite; if the camera does not offer it, CameraX takes the
- * closest 4:3 size, which `capabilities` reports.
+ * and 640×480 frames at 30 fps for analysis, keeping only the latest frame. Each analysis frame
+ * is scaled down to 480 on its long side, 360×480 upright, the size SCRUM-57 measured fastest
+ * with Lite. The reference phone's front camera does not offer 480×360 itself (SCRUM-55).
  *
  * Analysis frames arrive upright and unmirrored on [analysisExecutor], with their capture time
  * in milliseconds on [clockMs], and are never kept after `onFrame` returns (ADR-0005).
@@ -60,14 +61,14 @@ class CameraCapture(
             .build()
             .also { it.surfaceProvider = previewView.surfaceProvider }
         val analysis = ImageAnalysis.Builder()
-            .setResolutionSelector(resolution(ANALYSIS_SIZE, AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY))
+            .setResolutionSelector(resolution(CAPTURE_SIZE, AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY))
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
             .setOutputImageRotationEnabled(true)
             .setTargetRotation(rotation)
             .build()
         analysis.setAnalyzer(analysisExecutor) { image ->
-            image.use { onFrame(it.toBitmap(), it.imageInfo.timestamp / 1_000_000) }
+            image.use { onFrame(it.toBitmap().scaledForAnalysis(), it.imageInfo.timestamp / 1_000_000) }
         }
 
         cameraProvider.unbindAll()
@@ -102,6 +103,16 @@ class CameraCapture(
         preview = null
     }
 
+    /** This frame fitted to [ANALYSIS_LONG_SIDE] on its long side, keeping its aspect ratio. */
+    private fun Bitmap.scaledForAnalysis(): Bitmap {
+        val scale = ANALYSIS_LONG_SIDE.toFloat() / maxOf(width, height)
+        if (scale >= 1f) return this
+        val scaled = Bitmap.createScaledBitmap(this, (width * scale).roundToInt(), (height * scale).roundToInt(), true)
+        // Only the scaled copy reaches MediaPipe, so the camera's frame is freed at once.
+        recycle()
+        return scaled
+    }
+
     private fun resolution(size: Size, aspectRatio: AspectRatioStrategy) = ResolutionSelector.Builder()
         .setAspectRatioStrategy(aspectRatio)
         .setResolutionStrategy(ResolutionStrategy(size, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
@@ -111,7 +122,8 @@ class CameraCapture(
         /** The frame rate the camera is asked for, in both streams. */
         const val FRAME_RATE = 30
         private val PREVIEW_SIZE = Size(1280, 720)
-        private val ANALYSIS_SIZE = Size(480, 360)
+        private val CAPTURE_SIZE = Size(640, 480)
+        private const val ANALYSIS_LONG_SIDE = 480
         private val TARGET_FPS = Range(FRAME_RATE, FRAME_RATE)
     }
 }
