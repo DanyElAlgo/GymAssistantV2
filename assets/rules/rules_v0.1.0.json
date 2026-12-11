@@ -1,0 +1,24 @@
+{
+  "version": "0.1.0",
+  "min_visibility": 0.5,
+  "min_valid_framing_ms": 2000,
+  "one_euro_filter": {
+    "min_cutoff_hz": 1.0,
+    "beta": 0.0,
+    "d_cutoff_hz": 1.0
+  },
+  "exercises": [
+    {
+      "code": "LEG_PRESS_45",
+      "required_joints": ["hip", "knee", "ankle"]
+    },
+    {
+      "code": "LAT_PULLDOWN",
+      "required_joints": ["shoulder", "elbow", "wrist"]
+    },
+    {
+      "code": "LEG_EXTENSION",
+      "required_joints": ["hip", "knee", "ankle"]
+    }
+  ]
+}
