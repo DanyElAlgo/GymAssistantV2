@@ -45,7 +45,7 @@ internal fun recording(
 )
 
 /** A desktop recording of [frames] frames without a person. */
-internal fun reference(frames: Int, width: Int = 360, height: Int = 640): LandmarkRecording =
+internal fun reference(frames: Int, width: Int = 270, height: Int = 480): LandmarkRecording =
     recording(List(frames) { null }, width, height)
 
 /**

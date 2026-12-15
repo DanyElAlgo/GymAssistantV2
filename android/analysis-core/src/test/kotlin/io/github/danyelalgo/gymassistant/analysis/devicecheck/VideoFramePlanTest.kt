@@ -11,15 +11,15 @@ class VideoFramePlanTest {
     fun `a portrait phone video, stored landscape with a rotation, is analysed upright at the desktop tool's size`() {
         val track = VideoTrack(storedWidth = 1920, storedHeight = 1080, rotationDegrees = 90, frameCount = 3)
 
-        val plan = VideoFramePlan.against(reference(frames = 3, width = 360, height = 640), track)
+        val plan = VideoFramePlan.against(reference(frames = 3, width = 270, height = 480), track)
 
         assertEquals(1080 to 1920, plan.uprightWidth to plan.uprightHeight)
-        assertEquals(360 to 640, plan.analysisWidth to plan.analysisHeight)
+        assertEquals(270 to 480, plan.analysisWidth to plan.analysisHeight)
     }
 
     @Test
     fun `each video frame takes the timestamp of the desktop frame with the same index`() {
-        val plan = VideoFramePlan.against(reference(frames = 4), VideoTrack(360, 640, rotationDegrees = 0, frameCount = 4))
+        val plan = VideoFramePlan.against(reference(frames = 4), VideoTrack(270, 480, rotationDegrees = 0, frameCount = 4))
 
         assertEquals(listOf(0L, 33L, 67L, 100L), plan.timestampsMs)
     }
@@ -36,7 +36,7 @@ class VideoFramePlanTest {
     @Test
     fun `a video with other frames than the desktop recording is refused`() {
         val error = assertThrows<IllegalArgumentException> {
-            VideoFramePlan.against(reference(frames = 4), VideoTrack(360, 640, rotationDegrees = 0, frameCount = 5))
+            VideoFramePlan.against(reference(frames = 4), VideoTrack(270, 480, rotationDegrees = 0, frameCount = 5))
         }
 
         assertTrue("5 frames" in error.message!! && "4" in error.message!!, error.message)
@@ -48,6 +48,6 @@ class VideoFramePlanTest {
             VideoFramePlan.against(reference(frames = 2, width = 480, height = 640), VideoTrack(1920, 1080, rotationDegrees = 90, frameCount = 2))
         }
 
-        assertTrue("360×640" in error.message!! && "480×640" in error.message!!, error.message)
+        assertTrue("270×480" in error.message!! && "480×640" in error.message!!, error.message)
     }
 }
