@@ -21,6 +21,11 @@ plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
     id("com.android.application") version "9.1.0" apply false
     id("org.jetbrains.kotlin.android") version "2.4.0" apply false
+    id("org.jetbrains.kotlin.jvm") version "2.4.0" apply false
 }
 
 include(":app")
+// Pure Kotlin/JVM analysis domain, with no Android dependencies (ADR-0010).
+include(":analysis-core")
+// Pure Kotlin/JVM recording store, in the research build only (ADR-0013).
+include(":research-recording")

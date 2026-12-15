@@ -1,0 +1,78 @@
+# Landmark recording format
+
+A landmark recording (GLOSSARY) holds one set: a header with the context needed to interpret it, then one row per analysed camera frame. It never contains images (ADR-0005). The research build writes one per set (ADR-0013), and the desktop video tool writes them from the author's videos (ADR-0014, `tools/video_recordings`).
+
+This page is the format's only description. In code, its only definition is `LandmarkRecordingFormat` in the analysis core (`android/analysis-core`), which both reads and writes it. The video tool's Python writer follows this page. Its output is not analysed yet, so it has no `measured_side`, `rules_version` or `beep_timestamp_ms` keys and no `framing_valid` or `primary_angle` columns. The core reads every file the tool writes, and a test reads the Python output of two short videos kept under `recordings/python/`; together these check that the two writers agree.
+
+## File
+
+A UTF-8 text file with `\n` line endings, in three parts:
+
+1. **Header lines**, each `# key=value`. Keys are listed below. A key with no value (`# measured_side=`) or a missing optional key means the value is unknown.
+2. **Column names**: one comma-separated line.
+3. **Frame rows**: one comma-separated line per frame, in capture order. An empty cell is a missing value.
+
+Values never contain commas or line breaks, so there is no quoting. Numbers use `.` as the decimal separator and may use exponent notation (`1.2E-5`). Files are named `.csv`, or `.csv.gz` when gzipped, as the test fixtures are.
+
+pandas reads one with `pd.read_csv(path, comment="#")`.
+
+## Header
+
+| Key | Required | Value |
+| --- | --- | --- |
+| `format_version` | yes | `1`. A reader refuses any other version. |
+| `source` | yes | `app` (a set in the research build) or `video` (the desktop video tool). |
+| `camera_position` | yes | `side`, `oblique` or `front`. |
+| `participant_code` | yes | The participant's code (`DEV` by default), never a name or an email. |
+| `exercise` | yes | `LEG_PRESS_45`, `LAT_PULLDOWN` or `LEG_EXTENSION` (Diseño §12.1). |
+| `measured_side` | no | `left` or `right`: the side the analysis measured. Empty if framing never became valid, or if the recording has not been analysed. |
+| `rules_version` | no | The rules version the analysis used, such as `0.1.0`. Empty if not analysed. |
+| `model_variant` | yes | The pose model: `FULL` or `LITE`. |
+| `app_version` | yes | The app's version (`pubspec.yaml`), such as `1.0.0+1`. For `video`, the version whose analysis core and model processed it. |
+| `image_width`, `image_height` | yes | The analysed frame's upright size in pixels, as delivered: 360×480 in the app, scaled down from the camera's 480×640 (unscaled 480×640 before SCRUM-55), 360×640 for the author's 1080×1920 videos. |
+| `fps` | yes | The capture's frame rate. |
+| `beep_timestamp_ms` | no | When the synchronisation beep played, on the frames' clock. Empty when none played, as in `video` recordings. |
+
+## Columns
+
+| Column | Value |
+| --- | --- |
+| `timestamp_ms` | The frame's capture time in milliseconds. In the app, the camera's timestamp. In `video` recordings, `round(frame index × 1000 / fps)`, so the first frame is at 0. |
+| `framing_valid` | `true` or `false`: whether framing was valid in this frame. Empty if not analysed. |
+| `primary_angle` | The exercise's primary angle in degrees, on the measured side and from filtered coordinates. Empty without valid framing. |
+| `<landmark>_x`, `<landmark>_y`, `<landmark>_z`, `<landmark>_visibility` | The raw, unfiltered landmark from MediaPipe Pose Landmarker: x and y normalised to the frame's width and height (unmirrored, upright), z MediaPipe's relative depth, and the model's visibility from 0 to 1. All 132 cells are empty when no person was detected. The app writes them at full precision. The video tool rounds them to 4 decimals, a tenth of a pixel at 640 px, to keep the fixtures small. |
+
+The landmarks, in MediaPipe's index order (0 to 32): `nose`, `left_eye_inner`, `left_eye`, `left_eye_outer`, `right_eye_inner`, `right_eye`, `right_eye_outer`, `left_ear`, `right_ear`, `mouth_left`, `mouth_right`, `left_shoulder`, `right_shoulder`, `left_elbow`, `right_elbow`, `left_wrist`, `right_wrist`, `left_pinky`, `right_pinky`, `left_index`, `right_index`, `left_thumb`, `right_thumb`, `left_hip`, `right_hip`, `left_knee`, `right_knee`, `left_ankle`, `right_ankle`, `left_heel`, `right_heel`, `left_foot_index`, `right_foot_index`. Left and right are the person's own sides.
+
+The core writes the columns in the order above. Readers find columns by name, though, so the order may change.
+
+## Changing the format
+
+- **Adding** a header key or a column (F2 adds the phase, for instance) keeps `format_version` at 1. Older readers ignore the new key or column, and newer readers must accept recordings without it.
+- **Removing, renaming or redefining** a key or column breaks older recordings. That needs a new `format_version` and a reader that still accepts the old one.
+
+## Analysis
+
+`LandmarkRecording.analyzedWith(config)` replays a recording's landmarks through the analysis core as one set, from its first frame to its last. It fills `framing_valid`, `primary_angle`, `measured_side` and `rules_version` with what the core finds, and leaves timestamps and landmarks as they are. The video tool uses it as its second step, so video recordings hold what the app would have found.
+
+## Recordings from the research build
+
+The research build records every set from `startSet` to `stopSet`, one row per frame analysed during the set, unless recording is off in its research settings (ADR-0013). `SetRecorder` in the research flavor fills the header, and `RecordingStore` (`android/research-recording`, a JVM module only the research build contains) writes the file on its own thread, so recording adds no latency to the analysis.
+
+- **File**: gzipped, in the app's private storage under `files/recordings/`, named after the set's local start time, participant code and exercise: `20261203-101722_DEV_LAT_PULLDOWN.csv.gz`. While the set runs the file ends in `.part`, and it is never listed or exported that way. The research settings list the recordings and export them all through the Android share sheet, then offer to delete them.
+- **Header**: `source` is `app`. `camera_position` is the one P07 recommends for the exercise (`oblique` for the leg press, `side` for the other two); the app cannot tell where the phone actually stands. `participant_code` comes from the research settings: letters, digits, `-` and `_`, up to 12 characters, as long as the account's `research_code` (Diseño §8). `measured_side` is the side fixed for the set: the one P08 chose, or, for a set started before framing was valid, the one chosen during the set; the header is written once it is known. `model_variant` is the model actually loaded, and it holds for the whole set: the app analyses with one fixed variant, which the research build's `debug.gymassistant.model` system property (`full` or `lite`, set with `adb shell setprop`) replaces when the app starts; an invalid value is ignored with a warning in the log. `fps` is the frame rate the camera is asked for (30): with the latest-frame strategy, fewer frames may be analysed, so the timestamps are the reference. `app_version` is the `pubspec.yaml` version, without the research build's `-research` suffix.
+- **Beep**: when recording starts, a 200 ms tone plays (`ToneGenerator`, `TONE_PROP_BEEP`), and `beep_timestamp_ms` holds the moment it was asked to play, on the frames' clock; the sound starts a few milliseconds later. It is empty if the phone could not play it. No beep plays when recording is off.
+
+## Set frame rate
+
+A research-build recording has one row per frame analysed during the set, so its timestamps measure the set frame rate (GLOSSARY) that RNF-02 and RNF-03 are judged on (SCRUM-55). From `android/`:
+
+```sh
+./gradlew :analysis-core:setFrameRates --args="C:/path/to/exported/recordings"
+```
+
+It takes recordings or directories of them, with absolute paths, and prints a Markdown table: per set, its exercise, model, frames, span from first to last frame, set frame rate, and how many whole seconds had fewer than 15 frames analysed. Then, per model, whether every set reached 15.
+
+- The set frame rate is the set's mean: frames analysed divided by the set's duration. A recording holds no start or stop time, so the duration is estimated as the span from the first frame to the last plus one mean frame interval, which makes the rate (frames − 1) ÷ span. It alone decides whether a set reaches 15.
+- Seconds are counted from the first frame, and the last, partial second is left out. Slow seconds are reported alongside the mean, not judged one by one.
+- Latency is not in the recordings. It comes from the app's once-a-second performance log.

@@ -1,0 +1,2 @@
+# The Python MediaPipe that runs the same Pose Landmarker model files as the app (models/).
+mediapipe==0.10.21

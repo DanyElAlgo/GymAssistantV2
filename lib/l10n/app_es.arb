@@ -1,0 +1,268 @@
+{
+  "@@locale": "es",
+  "appTitle": "GymAssistant",
+  "@appTitle": {
+    "description": "App name shown by the system task switcher."
+  },
+  "tabTrain": "Entrenar",
+  "@tabTrain": {
+    "description": "Bottom bar tab that opens the exercise list (P06)."
+  },
+  "tabProgress": "Progreso",
+  "@tabProgress": {
+    "description": "Bottom bar tab for the progress dashboard (P12)."
+  },
+  "tabGoals": "Metas",
+  "@tabGoals": {
+    "description": "Bottom bar tab for the goals list (P14)."
+  },
+  "tabProfile": "Perfil",
+  "@tabProfile": {
+    "description": "Bottom bar tab for the profile (P16)."
+  },
+  "chooseExerciseTitle": "Elige un ejercicio",
+  "@chooseExerciseTitle": {
+    "description": "Title of the exercise list (P06)."
+  },
+  "exerciseLegPress45": "Prensa de piernas a 45°",
+  "@exerciseLegPress45": {
+    "description": "Name of the LEG_PRESS_45 exercise."
+  },
+  "exerciseLatPulldown": "Jalón al pecho",
+  "@exerciseLatPulldown": {
+    "description": "Name of the LAT_PULLDOWN exercise."
+  },
+  "exerciseLegExtension": "Extensión de cuádriceps",
+  "@exerciseLegExtension": {
+    "description": "Name of the LEG_EXTENSION exercise."
+  },
+  "cameraGuideTitle": "Coloca el teléfono",
+  "@cameraGuideTitle": {
+    "description": "Heading of the camera guide (P07)."
+  },
+  "cameraGuideSide": "De lado, a 0°: el teléfono mira de frente a tu costado, sin diagonal.",
+  "@cameraGuideSide": {
+    "description": "P07, camera position for the lat pulldown and the leg extension: side-on, 0° (HU-09)."
+  },
+  "cameraGuideOblique": "En diagonal, a 30° del lateral: entre tu costado y tu frente.",
+  "@cameraGuideOblique": {
+    "description": "P07, camera position for the leg press: oblique, 30° from the side (HU-09)."
+  },
+  "cameraGuideDistance": "A unos 2 m de ti, para que se vea todo tu cuerpo.",
+  "@cameraGuideDistance": {
+    "description": "P07, suggested distance between the phone and the user (RF-10)."
+  },
+  "cameraGuideChestHeight": "A la altura de tu pecho.",
+  "@cameraGuideChestHeight": {
+    "description": "P07, phone height for the lat pulldown (Marco Teórico §1.5)."
+  },
+  "cameraGuideUpright": "En vertical, con la pantalla hacia ti.",
+  "@cameraGuideUpright": {
+    "description": "P07, the phone stands in portrait with the front camera towards the user (ADR-0011)."
+  },
+  "cameraGuideDontShowAgain": "No volver a mostrar",
+  "@cameraGuideDontShowAgain": {
+    "description": "P07 checkbox; once ticked, P06 goes straight to P08 for that exercise."
+  },
+  "cameraGuideReady": "Listo, abrir cámara",
+  "@cameraGuideReady": {
+    "description": "P07 button that opens the framing check (P08)."
+  },
+  "cameraPermissionExplanation": "GymAssistant usa la cámara frontal para ver tus articulaciones mientras entrenas. Las imágenes se analizan en el teléfono y nunca se guardan ni se envían.",
+  "@cameraPermissionExplanation": {
+    "description": "P08, shown before the system asks for the camera permission. Must keep the promise that images never leave the phone (RNF-07)."
+  },
+  "cameraPermissionAllow": "Permitir cámara",
+  "@cameraPermissionAllow": {
+    "description": "Button that shows the system camera permission dialog."
+  },
+  "cameraPermissionDenied": "Sin la cámara, GymAssistant no puede analizarte. Actívala en los ajustes del sistema, en Permisos › Cámara.",
+  "@cameraPermissionDenied": {
+    "description": "P08, shown when the camera permission was denied."
+  },
+  "cameraPermissionOpenSettings": "Abrir ajustes",
+  "@cameraPermissionOpenSettings": {
+    "description": "Button that opens the app's page in the system settings."
+  },
+  "cameraUnavailable": "No se pudo abrir la cámara. Cierra las otras apps que la estén usando e inténtalo de nuevo.",
+  "@cameraUnavailable": {
+    "description": "P08, shown when the camera is in use or fails to start."
+  },
+  "retry": "Reintentar",
+  "@retry": {
+    "description": "Button that repeats a failed action."
+  },
+  "debugPanelFps": "{fps} fps",
+  "@debugPanelFps": {
+    "description": "Research build debug panel: frames analysed per second (RNF-02).",
+    "placeholders": {
+      "fps": {
+        "type": "double",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "debugPanelLatency": "Latencia mediana: {latency} ms",
+  "@debugPanelLatency": {
+    "description": "Research build debug panel: median latency from frame capture to Flutter.",
+    "placeholders": {
+      "latency": {
+        "type": "int"
+      }
+    }
+  },
+  "debugPanelLatencyPending": "Latencia mediana: —",
+  "@debugPanelLatencyPending": {
+    "description": "Research build debug panel, before any frame was analysed."
+  },
+  "framingNoPerson": "No veo a nadie. Ponte frente a la cámara.",
+  "@framingNoPerson": {
+    "description": "P08, when the camera sees no person (HU-10)."
+  },
+  "framingMissingJoints": "Fuera de la imagen: {joints}",
+  "@framingMissingJoints": {
+    "description": "P08, the required body parts the camera does not see (HU-10), as a comma-separated list of joint names.",
+    "placeholders": {
+      "joints": {
+        "type": "String"
+      }
+    }
+  },
+  "framingHold": "Mantén la posición…",
+  "@framingHold": {
+    "description": "P08, every required body part is in view, but not yet for long enough."
+  },
+  "framingReady": "Listo, puedes empezar",
+  "@framingReady": {
+    "description": "P08, framing is valid and the set can start (HU-10). Wording fixed by the acceptance criteria."
+  },
+  "startSet": "Empezar",
+  "@startSet": {
+    "description": "P08 button that starts the set; locked until framing is valid."
+  },
+  "finishSet": "Terminar",
+  "@finishSet": {
+    "description": "P09 button that ends the set."
+  },
+  "analysisConfigInvalid": "No se pudo cargar la configuración del análisis. Reinstala GymAssistant.",
+  "@analysisConfigInvalid": {
+    "description": "P08, when the rules file is invalid (INVALID_CONFIG)."
+  },
+  "jointShoulder": "hombro",
+  "@jointShoulder": {
+    "description": "A body part named without its side, in a list of parts out of view."
+  },
+  "jointElbow": "codo",
+  "@jointElbow": {
+    "description": "A body part named without its side, in a list of parts out of view."
+  },
+  "jointWrist": "muñeca",
+  "@jointWrist": {
+    "description": "A body part named without its side, in a list of parts out of view."
+  },
+  "jointHip": "cadera",
+  "@jointHip": {
+    "description": "A body part named without its side, in a list of parts out of view."
+  },
+  "jointKnee": "rodilla",
+  "@jointKnee": {
+    "description": "A body part named without its side, in a list of parts out of view."
+  },
+  "jointAnkle": "tobillo",
+  "@jointAnkle": {
+    "description": "A body part named without its side, in a list of parts out of view."
+  },
+  "debugPanelSide": "Lado medido: {side}",
+  "@debugPanelSide": {
+    "description": "Research build debug panel: the side of the body being measured.",
+    "placeholders": {
+      "side": {
+        "type": "String"
+      }
+    }
+  },
+  "debugPanelSidePending": "Lado medido: —",
+  "@debugPanelSidePending": {
+    "description": "Research build debug panel, before framing is valid."
+  },
+  "sideLeft": "izquierdo",
+  "@sideLeft": {
+    "description": "The user's left side, after 'Measured side:'."
+  },
+  "sideRight": "derecho",
+  "@sideRight": {
+    "description": "The user's right side, after 'Measured side:'."
+  },
+  "researchSettingsTitle": "Ajustes de investigación",
+  "@researchSettingsTitle": {
+    "description": "Research build only: title of the research settings screen, and tooltip of its button on P06 (HU-33)."
+  },
+  "researchRecordingSwitch": "Grabar cada serie",
+  "@researchRecordingSwitch": {
+    "description": "Research settings: switch that turns the landmark recording of every set on or off."
+  },
+  "researchRecordingSwitchHint": "Guarda los puntos articulares de cada serie, nunca imágenes.",
+  "@researchRecordingSwitchHint": {
+    "description": "Research settings: what recording saves (RNF-07)."
+  },
+  "researchParticipantCode": "Código de participante",
+  "@researchParticipantCode": {
+    "description": "Research settings: label of the participant code field."
+  },
+  "researchParticipantCodeInvalid": "Solo letras, números, - y _, hasta {max} caracteres. Nunca un nombre ni un correo.",
+  "@researchParticipantCodeInvalid": {
+    "description": "Research settings: shown when the participant code is not valid.",
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "researchRecordingsTitle": "Grabaciones",
+  "@researchRecordingsTitle": {
+    "description": "Research settings: heading of the list of recordings on the phone."
+  },
+  "researchNoRecordings": "Todavía no hay grabaciones.",
+  "@researchNoRecordings": {
+    "description": "Research settings: the phone has no recordings."
+  },
+  "researchRecordingSize": "{kilobytes} KB",
+  "@researchRecordingSize": {
+    "description": "Research settings: size of one recording, in kilobytes.",
+    "placeholders": {
+      "kilobytes": {
+        "type": "double",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "researchExport": "Exportar todas",
+  "@researchExport": {
+    "description": "Research settings: button that opens the Android share sheet with every recording."
+  },
+  "researchDeleteTitle": "¿Borrar las grabaciones exportadas?",
+  "@researchDeleteTitle": {
+    "description": "Research settings: dialog shown on returning from the share sheet."
+  },
+  "researchDeleteBody": "{count, plural, =1{Se borrará 1 grabación de este teléfono.} other{Se borrarán {count} grabaciones de este teléfono.}} Bórralas solo si ya están en tu almacenamiento cifrado.",
+  "@researchDeleteBody": {
+    "description": "Research settings: body of the delete dialog; count is how many recordings were exported.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "researchDeleteConfirm": "Borrar",
+  "@researchDeleteConfirm": {
+    "description": "Research settings: deletes the exported recordings."
+  },
+  "researchDeleteKeep": "Conservar",
+  "@researchDeleteKeep": {
+    "description": "Research settings: keeps the exported recordings on the phone."
+  },
+  "researchExportFailed": "No se pudieron exportar las grabaciones.",
+  "@researchExportFailed": {
+    "description": "Research settings: the share sheet could not open."
+  }
+}
