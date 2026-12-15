@@ -60,6 +60,14 @@ tasks.register<JavaExec>("setFrameRates") {
     mainClass.set("io.github.danyelalgo.gymassistant.analysis.tools.SetFrameRatesKt")
 }
 
+// The latency of research-build recordings from a logcat saved during the sets, for RNF-01; see docs/phone-measurement.md.
+// Usage: ./gradlew :analysis-core:setLatencies --args="<logcat file> <recording or directory>..."
+tasks.register<JavaExec>("setLatencies") {
+    description = "Prints each recording's median latency from the app's performance log saved during its set."
+    classpath = tools.runtimeClasspath
+    mainClass.set("io.github.danyelalgo.gymassistant.analysis.tools.SetLatenciesKt")
+}
+
 // The primary angle of the author's videos with Lite against Full (SCRUM-55); see tools/video_recordings.
 // Usage: ./gradlew :analysis-core:compareVariants --args="<Full directory> <Lite directory>"
 tasks.register<JavaExec>("compareVariants") {

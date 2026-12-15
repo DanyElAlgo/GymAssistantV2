@@ -54,4 +54,4 @@ Single-context: `GLOSSARY.md` (each Spanish doc term → its English code name) 
 - User-facing text lives in the ARB files for `es`, `en` and `pt` (RNF-14); Spanish is the default.
 - Hard constraints, each backed by an ADR: camera frames are never saved or sent anywhere (0005); training (modules M2–M5) works in airplane mode (0003); thresholds come only from the rules file (0006).
 - The Kotlin analysis domain has no Android imports, so its JUnit tests run on the JVM over recorded poses. Every posture rule and state machine gets unit tests (RNF-18).
-- Measure performance on the reference phone, a Redmi 13 on Android 15: median frame-to-alert latency ≤ 300 ms (RNF-01) and ≥ 15 fps (RNF-02). The minimum supported version is Android 13 (RNF-15).
+- Measure performance on the reference phone, a Redmi 13 on Android 15: median frame-to-alert latency ≤ 300 ms (RNF-01) and ≥ 15 fps (RNF-02), following `docs/phone-measurement.md`. The minimum supported version is Android 13 (RNF-15).

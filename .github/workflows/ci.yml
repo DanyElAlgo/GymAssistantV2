@@ -31,7 +31,7 @@ jobs:
       - run: flutter test
 
   analysis-core:
-    name: analysis-core JUnit (JDK 17)
+    name: Android JUnit and app compile (JDK 17)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -52,3 +52,8 @@ jobs:
       - name: Run JUnit tests
         working-directory: android
         run: ./gradlew :analysis-core:test :research-recording:test
+      # The app module (camera, MediaPipe, channels) has no JVM tests, so compiling both
+      # flavors and the instrumented tests is its only check here.
+      - name: Compile the app and its instrumented tests
+        working-directory: android
+        run: ./gradlew :app:compilePlayReleaseKotlin :app:compileResearchReleaseKotlin :app:compilePlayDebugAndroidTestKotlin

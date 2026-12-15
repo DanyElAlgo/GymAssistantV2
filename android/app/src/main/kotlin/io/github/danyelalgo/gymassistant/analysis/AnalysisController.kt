@@ -308,8 +308,10 @@ class AnalysisController(
             val clock = capture?.clockMs ?: return
             val sample = synchronized(measurementLock) { monitor?.sample(clock()) } ?: return
             lastFps = sample.fps
-            // The performance log of HU-08: numbers only, never images.
-            Log.i(TAG, "performance fps=%.1f latency_ms=%s variant=%s".format(Locale.ROOT, sample.fps, sample.latencyMs, estimator.variant))
+            // The performance log of HU-08: numbers only, never images. The analysis size shows
+            // at once if the camera gives another size than asked (SCRUM-55); setLatencies reads it.
+            val size = analysisSize?.let { "${it.width}x${it.height}" } ?: "none"
+            Log.i(TAG, "performance fps=%.1f latency_ms=%s variant=%s size=%s".format(Locale.ROOT, sample.fps, sample.latencyMs, estimator.variant, size))
             emitter.emitPerformance(sample)
             mainHandler.postDelayed(this, SAMPLE_PERIOD_MS)
         }
