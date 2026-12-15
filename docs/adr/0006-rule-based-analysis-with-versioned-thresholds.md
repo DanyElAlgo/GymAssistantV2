@@ -10,4 +10,11 @@ Each posture error is a hand-written rule over joint angles with a threshold, pe
 
 **Consequences:** changing a threshold means a new rules-file version, never a code change (RF-19, RNF-17). The active version is a single constant in the Flutter app, which sends it to the native analysis and stores it with each workout session; pointing it at another shipped file is the only code change a new version needs. An invalid rules file, or one whose declared version differs from the one asked for, is refused with `INVALID_CONFIG` and the error is logged. It is never replaced by other values, because a set measured with thresholds nobody chose would corrupt pilot data. The files ship inside the app, so a JUnit test loads every one of them and CI stops an invalid file before release. Pilot results must always be reported together with the rules version used.
 
+**F2 (design review, 2026-12-15):**
+- **Feedback timing.** The rules file also carries a `feedback` block with the alert cooldown and display time. They aren't thresholds, but they change what the pilot measures, so they are versioned and reported with everything else. Dart reads that block; Kotlin reads the rest.
+- **Times, not frame counts.** Persistence and the lost-framing limit (set per exercise) are times in milliseconds. Lite's frame rate swings between about 10 and 25 fps within a set, so a number of frames would mean a different time from one second to the next.
+- **Joint angles.** Phase bands and angle thresholds are joint angles, 180° with the limb straight. Marco Teórico's flexion values are converted when they enter the file.
+- **One schema.** The loader knows only the current schema. `rules_v0.2.0.json` replaces `rules_v0.1.0.json`, which had no rules to replay, and the tools re-analyse older landmark recordings with the current version.
+- **Not in the file.** The start hold's duration and its one-minute window are app constants, because they change nothing that is measured.
+
 Source: Marco Teórico §3.2; Marco Metodológico §2.2; Diseño §1.1, §8.5.

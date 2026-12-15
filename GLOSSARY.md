@@ -39,11 +39,11 @@ One of the three supported machines: 45° leg press, lat pulldown, or leg extens
 _Avoid_: machine (when meaning the analysed movement), workout
 
 **Workout session** (Sesión):
-One visit to the gym, containing one or more sets of one or more exercises.
+One visit to the gym, containing one or more sets of one or more exercises. It starts with its first set and ends when the user finishes it; one the user never finishes ends where its last set ended.
 _Avoid_: "session" on its own (collides with a login session), workout, training
 
 **Set** (Serie):
-A run of consecutive repetitions of one exercise, closed by recording its weight, RIR and discomfort.
+A run of consecutive repetitions of one exercise. The user ends it, never the app, and it is closed by recording its weight, RIR and discomfort.
 _Avoid_: series
 
 **Repetition** (Repetición):
@@ -71,12 +71,16 @@ An optional 0–10 rating of pain or discomfort the user reports for a set.
 The 33 body landmarks estimated from a single camera frame.
 
 **Landmark** (Punto articular):
-One tracked body point (a hip, knee, ankle, shoulder…) within a pose.
+One of the 33 points a pose tracks, on a given side where it has one: the left knee, the right heel, the nose.
 _Avoid_: keypoint, joint (when meaning the tracked point)
 
-**Joint** (Articulación):
-A body part named without its side, such as the hip, knee or elbow. Each joint has a left and a right landmark, and the measured side picks which one is analysed.
-_Avoid_: landmark (when no side is meant)
+**Body point** (Punto corporal):
+A tracked point of the body named without its side, such as the hip, knee, ear or heel. Most have a left and a right landmark, and the measured side picks which one is analysed; the nose has only one.
+_Avoid_: joint (ears, noses and heels aren't joints), landmark (when no side is meant)
+
+**Joint angle** (Ángulo articular):
+The angle at a joint (hip, knee, elbow, shoulder) between the two body segments that meet there, 180° when the limb is straight. Thresholds and recorded angles use it; Marco Teórico writes some thresholds as flexion, which is 180° minus the joint angle.
+_Avoid_: flexion (for a value the app measures or stores)
 
 **Camera position** (Posición de cámara):
 Where the phone stands relative to the user and the machine: **side** (0°, perpendicular to the user's side), **oblique** (diagonal, 30° from the side) or **front**. Each exercise has a recommended camera position: oblique for the leg press, side for the lat pulldown and the leg extension.
@@ -89,10 +93,14 @@ The joint angle that drives an exercise's phases: the knee for the leg press and
 The body side, left or right, whose landmarks an exercise is analysed on. It is chosen when framing becomes valid and stays fixed for the set.
 
 **Framing** (Encuadre):
-Whether every landmark an exercise needs is visible to the camera. A set can only start after framing has been valid for a short continuous period.
+Whether every body point an exercise needs, for its primary angle and for each of its posture rules, is visible to the camera. A set can only start after framing has been valid for a short continuous period. During a set a short loss is tolerated; a longer one discards the repetition in progress, and counting resumes once framing returns.
+
+**Start hold** (Espera en posición):
+Holding the exercise's start position, with framing valid, for a few seconds without a break after tapping to start a set. When the hold completes, the set starts by itself, so the user never has to reach the phone from the machine; if it doesn't happen within a minute, the attempt is given up.
+_Avoid_: countdown (that is only what the screen shows during the hold)
 
 **Posture rule** (Regla postural):
-A detectable error for one exercise, defined by a threshold, a persistence and a priority.
+A detectable error for one exercise, defined by a threshold and a priority. A **frame rule** is checked on every frame of the phases it applies to and is confirmed once it has held for its persistence. A **repetition rule** is judged once per repetition, at a fixed point of the movement, over what the whole repetition did, such as how far the trunk swung or how fast the knee straightened.
 
 **Detected error** (Error detectado):
 An occurrence of a posture rule during a specific repetition.
@@ -106,13 +114,13 @@ _Avoid_: tilting
 The angle, distance or speed limit at which a posture rule or a phase change fires.
 
 **Persistence** (Persistencia):
-The number of consecutive frames a condition must hold before a detected error is confirmed.
+How long a frame rule's condition must hold without interruption before a detected error is confirmed. It is a time, not a number of frames, so it means the same whatever the set frame rate.
 
 **Hysteresis** (Histéresis):
 The margin an angle must cross beyond a threshold before the phase changes, so jitter around the threshold doesn't produce false repetitions.
 
 **Priority** (Prioridad):
-The rank that decides which alert to show when several errors are detected at once; 1 is the highest.
+The rank that decides which alert to show when several errors are detected at once; 1 is the highest. Priority 1 is for errors with a risk of injury, which sound an alert tone; priority 2 errors sound a soft tone.
 
 **Rules version** (Versión de reglas):
 The identifier of the set of thresholds a workout session was measured with. Versions 0.x are **provisional** (uncalibrated values for development); 1.0.0 is the first calibrated version.
@@ -134,13 +142,17 @@ _Avoid_: fps (alone, without saying over what span)
 ## Feedback
 
 **Alert** (Alerta):
-The on-screen message and sound shown when an error is confirmed; only one is visible at a time.
+The on-screen message and sound shown when an error is confirmed. Only one is visible at a time: a new error replaces it only if its priority is higher.
+
+**Alert latency** (Latencia de la alerta):
+The time from the capture of the frame that confirms an error to the moment the app starts its alert. Persistence happens before that frame, so it isn't part of the alert latency.
+_Avoid_: latency (alone, without saying from where to where)
 
 **Cooldown** (Tiempo mínimo entre mensajes):
 The minimum wait before the same alert can be shown again.
 
 **Silent mode** (Modo silencioso):
-A way of training in which errors are detected and recorded but no alerts or error summaries are shown; it exists for the research pretest and posttest measurements.
+A way of training in which errors are detected and recorded but no alerts or error summaries are shown; it exists for the research pretest and posttest measurements. It is chosen for a whole workout session, before its first set.
 _Avoid_: mute (that only turns off the sound)
 
 **Set summary** (Resumen de la serie):
