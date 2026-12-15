@@ -22,7 +22,7 @@ bool isEnabled(WidgetTester tester, Finder button) => tester.widget<FilledButton
 FramingEvent framing({
   bool personDetected = true,
   bool isValid = false,
-  List<Joint> missing = const [],
+  List<BodyPoint> missing = const [],
   Side? side,
 }) =>
-    FramingEvent(emittedAtMs: 0, personDetected: personDetected, isValid: isValid, missingJoints: missing, measuredSide: side);
+    FramingEvent(emittedAtMs: 0, personDetected: personDetected, isValid: isValid, missingPoints: missing, measuredSide: side);

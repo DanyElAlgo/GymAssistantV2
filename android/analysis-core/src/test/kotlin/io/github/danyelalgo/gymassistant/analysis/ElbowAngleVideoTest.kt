@@ -113,7 +113,7 @@ class ElbowAngleVideoTest {
         /** Sitting still, the elbow moves a few degrees; a repetition spans over 100°. */
         const val IDLE_MAX_RANGE_DEG = 20.0
 
-        /** In front of the camera, the joints the exercise needs are almost never lost. */
+        /** In front of the camera, the body points the exercise needs are almost never lost. */
         const val MIN_VALID_SHARE = 0.95
 
         /**

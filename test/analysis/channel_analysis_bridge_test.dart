@@ -43,11 +43,11 @@ void main() {
     ]);
   });
 
-  test('framing events arrive typed, with the missing joints by name and the measured side', () async {
+  test('framing events arrive typed, with the missing body points by name and the measured side', () async {
     emit([
-      {'type': 'framing', 't': 1700000000100, 'person_detected': false, 'is_valid': false, 'missing_joints': ['shoulder', 'elbow', 'wrist'], 'measured_side': null},
-      {'type': 'framing', 't': 1700000000200, 'person_detected': true, 'is_valid': false, 'missing_joints': ['knee'], 'measured_side': null},
-      {'type': 'framing', 't': 1700000002300, 'person_detected': true, 'is_valid': true, 'missing_joints': <Object?>[], 'measured_side': 'right'},
+      {'type': 'framing', 't': 1700000000100, 'person_detected': false, 'is_valid': false, 'missing_points': ['shoulder', 'elbow', 'wrist'], 'measured_side': null},
+      {'type': 'framing', 't': 1700000000200, 'person_detected': true, 'is_valid': false, 'missing_points': ['knee'], 'measured_side': null},
+      {'type': 'framing', 't': 1700000002300, 'person_detected': true, 'is_valid': true, 'missing_points': <Object?>[], 'measured_side': 'right'},
     ]);
 
     final received = await ChannelAnalysisBridge().events.toList();
@@ -57,10 +57,27 @@ void main() {
         emittedAtMs: 1700000000100,
         personDetected: false,
         isValid: false,
-        missingJoints: [Joint.shoulder, Joint.elbow, Joint.wrist],
+        missingPoints: [BodyPoint.shoulder, BodyPoint.elbow, BodyPoint.wrist],
       ),
-      FramingEvent(emittedAtMs: 1700000000200, personDetected: true, isValid: false, missingJoints: [Joint.knee]),
-      FramingEvent(emittedAtMs: 1700000002300, personDetected: true, isValid: true, missingJoints: [], measuredSide: Side.right),
+      FramingEvent(emittedAtMs: 1700000000200, personDetected: true, isValid: false, missingPoints: [BodyPoint.knee]),
+      FramingEvent(emittedAtMs: 1700000002300, personDetected: true, isValid: true, missingPoints: [], measuredSide: Side.right),
+    ]);
+  });
+
+  test('the ear, the nose, the heel and the foot index arrive as body points', () async {
+    emit([
+      {'type': 'framing', 't': 1700000000100, 'person_detected': true, 'is_valid': false, 'missing_points': ['ear', 'nose', 'heel', 'foot_index'], 'measured_side': null},
+    ]);
+
+    final received = await ChannelAnalysisBridge().events.toList();
+
+    expect(received, const [
+      FramingEvent(
+        emittedAtMs: 1700000000100,
+        personDetected: true,
+        isValid: false,
+        missingPoints: [BodyPoint.ear, BodyPoint.nose, BodyPoint.heel, BodyPoint.footIndex],
+      ),
     ]);
   });
 

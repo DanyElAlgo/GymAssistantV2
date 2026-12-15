@@ -4,7 +4,7 @@ import io.github.danyelalgo.gymassistant.analysis.BodyLandmark
 import io.github.danyelalgo.gymassistant.analysis.CameraPosition
 import io.github.danyelalgo.gymassistant.analysis.Exercise
 import io.github.danyelalgo.gymassistant.analysis.ExerciseConfig
-import io.github.danyelalgo.gymassistant.analysis.Joint
+import io.github.danyelalgo.gymassistant.analysis.BodyPoint
 import io.github.danyelalgo.gymassistant.analysis.LandmarkRecording
 import io.github.danyelalgo.gymassistant.analysis.ModelVariant
 import io.github.danyelalgo.gymassistant.analysis.OneEuroParameters
@@ -55,7 +55,7 @@ internal fun reference(frames: Int, width: Int = 270, height: Int = 480): Landma
 internal val passThrough = ExerciseConfig(
     version = "0.1.0",
     exercise = Exercise.LAT_PULLDOWN,
-    requiredJoints = listOf(Joint.SHOULDER, Joint.ELBOW, Joint.WRIST),
+    requiredPoints = listOf(BodyPoint.SHOULDER, BodyPoint.ELBOW, BodyPoint.WRIST),
     minVisibility = 0.5f,
     minValidFramingMs = 0,
     filter = OneEuroParameters(minCutoffHz = 1e9, beta = 0.0, dCutoffHz = 1.0),
@@ -72,16 +72,16 @@ internal fun arms(elbowDeg: Double, left: Float = 0.9f, right: Float = 0.9f): Li
     val elbowY = 256.0
     val radians = Math.toRadians(elbowDeg)
     val points = mapOf(
-        Joint.SHOULDER to (elbowX to elbowY - 96),
-        Joint.ELBOW to (elbowX to elbowY),
-        Joint.WRIST to (elbowX + 96 * sin(radians) to elbowY - 96 * cos(radians)),
+        BodyPoint.SHOULDER to (elbowX to elbowY - 96),
+        BodyPoint.ELBOW to (elbowX to elbowY),
+        BodyPoint.WRIST to (elbowX + 96 * sin(radians) to elbowY - 96 * cos(radians)),
     )
-    for ((joint, point) in points) {
+    for ((bodyPoint, xy) in points) {
         for (side in Side.entries) {
-            landmarks[joint.landmarkIndex(side)] =
+            landmarks[bodyPoint.landmarkIndex(side)] =
                 BodyLandmark(
-                    x = (point.first / 360).toFloat(),
-                    y = (point.second / 640).toFloat(),
+                    x = (xy.first / 360).toFloat(),
+                    y = (xy.second / 640).toFloat(),
                     z = 0f,
                     visibility = if (side == Side.LEFT) left else right,
                 )

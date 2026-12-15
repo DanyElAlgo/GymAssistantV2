@@ -25,7 +25,7 @@ class RulesLoaderTest {
     }
 
     @Test
-    fun `the shipped provisional rules file loads with side-less joints, the 2 s framing window and the 1€ filter`() {
+    fun `the shipped provisional rules file loads with side-less body points, the 2 s framing window and the 1€ filter`() {
         val json = File(rulesDir, "rules_v0.1.0.json").readText()
 
         val rules = RulesLoader.parse(json, expectedVersion = "0.1.0")
@@ -35,7 +35,7 @@ class RulesLoaderTest {
             ExerciseConfig(
                 version = "0.1.0",
                 exercise = Exercise.LAT_PULLDOWN,
-                requiredJoints = listOf(Joint.SHOULDER, Joint.ELBOW, Joint.WRIST),
+                requiredPoints = listOf(BodyPoint.SHOULDER, BodyPoint.ELBOW, BodyPoint.WRIST),
                 minVisibility = 0.5f,
                 minValidFramingMs = 2_000,
                 // The starting values Casiez et al. (2012) suggest, until F4 calibrates them.
@@ -43,8 +43,8 @@ class RulesLoaderTest {
             ),
             rules.forExercise(Exercise.LAT_PULLDOWN),
         )
-        assertEquals(listOf(Joint.HIP, Joint.KNEE, Joint.ANKLE), rules.forExercise(Exercise.LEG_PRESS_45).requiredJoints)
-        assertEquals(listOf(Joint.HIP, Joint.KNEE, Joint.ANKLE), rules.forExercise(Exercise.LEG_EXTENSION).requiredJoints)
+        assertEquals(listOf(BodyPoint.HIP, BodyPoint.KNEE, BodyPoint.ANKLE), rules.forExercise(Exercise.LEG_PRESS_45).requiredPoints)
+        assertEquals(listOf(BodyPoint.HIP, BodyPoint.KNEE, BodyPoint.ANKLE), rules.forExercise(Exercise.LEG_EXTENSION).requiredPoints)
     }
 
     @Test
@@ -73,7 +73,19 @@ class RulesLoaderTest {
     }
 
     @Test
-    fun `a joint named with its side, or unknown, is rejected`() {
+    fun `the ear, the nose, the heel and the foot index can be required`() {
+        val json = validRules.replace("[\"shoulder\", \"elbow\", \"wrist\"]", "[\"ear\", \"nose\", \"heel\", \"foot_index\"]")
+
+        val rules = RulesLoader.parse(json, expectedVersion = "0.1.0")
+
+        assertEquals(
+            listOf(BodyPoint.EAR, BodyPoint.NOSE, BodyPoint.HEEL, BodyPoint.FOOT_INDEX),
+            rules.forExercise(Exercise.LAT_PULLDOWN).requiredPoints,
+        )
+    }
+
+    @Test
+    fun `a body point named with its side, or unknown, is rejected`() {
         assertRejected(validRules.replace("\"wrist\"", "\"left_wrist\""))
     }
 
@@ -100,7 +112,7 @@ class RulesLoaderTest {
     }
 
     @Test
-    fun `an exercise without required joints is rejected`() {
+    fun `an exercise without required body points is rejected`() {
         assertRejected(validRules.replace("[\"shoulder\", \"elbow\", \"wrist\"]", "[]"))
     }
 
@@ -147,15 +159,15 @@ class RulesLoaderTest {
           "exercises": [
             {
               "code": "LEG_PRESS_45",
-              "required_joints": ["hip", "knee", "ankle"]
+              "required_points": ["hip", "knee", "ankle"]
             },
             {
               "code": "LAT_PULLDOWN",
-              "required_joints": ["shoulder", "elbow", "wrist"]
+              "required_points": ["shoulder", "elbow", "wrist"]
             },
             {
               "code": "LEG_EXTENSION",
-              "required_joints": ["hip", "knee", "ankle"]
+              "required_points": ["hip", "knee", "ankle"]
             }
           ]
         }

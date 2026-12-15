@@ -80,11 +80,11 @@ void main() {
 
     expect(find.textContaining('Fuera de la imagen'), findsNothing);
 
-    bridge.emit(framing(missing: [Joint.wrist], side: Side.left));
+    bridge.emit(framing(missing: [BodyPoint.wrist], side: Side.left));
     await tester.pumpAndSettle();
     expect(find.text('Fuera de la imagen: muñeca'), findsOneWidget);
 
-    bridge.emit(framing(personDetected: false, missing: [Joint.shoulder, Joint.elbow, Joint.wrist], side: Side.left));
+    bridge.emit(framing(personDetected: false, missing: [BodyPoint.shoulder, BodyPoint.elbow, BodyPoint.wrist], side: Side.left));
     await tester.pumpAndSettle();
     expect(find.text('No veo a nadie. Ponte frente a la cámara.'), findsOneWidget);
 

@@ -17,7 +17,7 @@ class LandmarkRecordingTest {
                 RecordedFrame(timestampMs = 1_033, landmarks = pose(1_033).landmarks, framingValid = false, primaryAngle = null),
                 RecordedFrame(
                     timestampMs = 1_067,
-                    landmarks = pose(1_067, at = mapOf(Joint.WRIST to (0.7123456f to 0.4000001f))).landmarks
+                    landmarks = pose(1_067, at = mapOf(BodyPoint.WRIST to (0.7123456f to 0.4000001f))).landmarks
                         .mapIndexed { i, it -> it.copy(z = -0.00001234f * i) },
                     framingValid = true,
                     primaryAngle = 91.23456789012345,
@@ -91,11 +91,18 @@ class LandmarkRecordingTest {
     }
 
     @Test
-    fun `each joint's landmark is named after its side and joint in the columns`() {
-        for (joint in Joint.entries) {
+    fun `each body point's landmark is named after its side and body point in the columns`() {
+        for (point in BodyPoint.entries - BodyPoint.NOSE) {
             for (side in Side.entries) {
-                assertEquals("${side.code}_${joint.code}", LandmarkRecordingFormat.LANDMARK_NAMES[joint.landmarkIndex(side)])
+                assertEquals("${side.code}_${point.code}", LandmarkRecordingFormat.LANDMARK_NAMES[point.landmarkIndex(side)])
             }
+        }
+    }
+
+    @Test
+    fun `the nose's single landmark serves either side`() {
+        for (side in Side.entries) {
+            assertEquals("nose", LandmarkRecordingFormat.LANDMARK_NAMES[BodyPoint.NOSE.landmarkIndex(side)])
         }
     }
 
