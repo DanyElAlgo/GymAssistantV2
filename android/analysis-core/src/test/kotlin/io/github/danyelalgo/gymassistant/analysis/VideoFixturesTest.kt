@@ -22,7 +22,7 @@ class VideoFixturesTest {
             assertEquals(RecordingSource.VIDEO, header.source, entry.file)
             assertEquals(entry.exercise, header.exercise, entry.file)
             assertEquals(entry.cameraPosition, header.cameraPosition, entry.file)
-            assertEquals(ModelVariant.FULL, header.modelVariant, entry.file)
+            assertEquals(ModelVariant.LITE, header.modelVariant, entry.file)
             assertNotNull(header.rulesVersion, "${entry.file} has not been analysed")
             assertTrue(recording.frames.size > 30, "${entry.file} has only ${recording.frames.size} frames")
             assertTrue(recording.frames.all { it.framingValid != null }, "${entry.file} has frames without analysis")

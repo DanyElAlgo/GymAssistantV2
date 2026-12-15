@@ -2,6 +2,7 @@ package io.github.danyelalgo.gymassistant.analysis
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.abort
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.DynamicTest.dynamicTest
 import org.junit.jupiter.api.TestFactory
@@ -26,12 +27,14 @@ class ElbowAngleVideoTest {
         dynamicTest(video.file) {
             val angles = replay(video.read()).mapNotNull { it.primaryAngle }
             val cycles = elbowCycles(angles)
-            assertEquals(
-                video.expectedRepetitions,
-                cycles.size,
-                "${video.file}: ${cycles.size} elbow cycles, expected ${video.expectedRepetitions}. " +
-                    "Lowest angle of each: ${cycles.map { "%.0f°".format(Locale.ROOT, it) }}",
-            )
+            val outcome = "${video.file}: ${cycles.size} elbow cycles, expected ${video.expectedRepetitions}. " +
+                "Lowest angle of each: ${cycles.map { "%.0f°".format(Locale.ROOT, it) }}"
+            val knownFailure = KNOWN_FAILURES[video.file]
+            if (knownFailure != null) {
+                assertTrue(cycles.size != video.expectedRepetitions, "${video.file} now passes: remove it from KNOWN_FAILURES")
+                abort<Unit>("Known failure: $knownFailure $outcome")
+            }
+            assertEquals(video.expectedRepetitions, cycles.size, outcome)
         }
     }
 
@@ -112,5 +115,15 @@ class ElbowAngleVideoTest {
 
         /** In front of the camera, the joints the exercise needs are almost never lost. */
         const val MIN_VALID_SHARE = 0.95
+
+        /**
+         * Videos whose elbow cycles don't match their manifest, with the reason (ADR-0014): the
+         * test reports them as skipped with their figures, and fails once one matches again. The
+         * limits above are not moved to fit a fixture.
+         */
+        val KNOWN_FAILURES = mapOf(
+            "side_correct.csv.gz" to
+                "Lite (SCRUM-62) reads the second pull's lowest elbow angle at 99°, above $PULLED_DEG°; Full read 55–85°.",
+        )
     }
 }

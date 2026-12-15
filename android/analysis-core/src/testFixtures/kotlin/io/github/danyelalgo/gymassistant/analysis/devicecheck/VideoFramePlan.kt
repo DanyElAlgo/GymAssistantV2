@@ -16,7 +16,7 @@ data class VideoTrack(val storedWidth: Int, val storedHeight: Int, val rotationD
  * tool's recording of the same video (SCRUM-59): each frame upright, scaled to the recording's
  * analysed size, and stamped with the timestamp of the recording's frame at the same index.
  *
- * The size follows `video_to_recording.py`: the largest size within the desktop tool's 480×640
+ * The size follows `video_to_recording.py`: the largest size within the app's 360×480 analysis
  * frame that keeps the video's aspect ratio, rounded as Python rounds, never enlarged.
  */
 class VideoFramePlan private constructor(
@@ -42,8 +42,8 @@ class VideoFramePlan private constructor(
     }
 
     companion object {
-        private const val ANALYSIS_FRAME_WIDTH = 480
-        private const val ANALYSIS_FRAME_HEIGHT = 640
+        private const val ANALYSIS_FRAME_WIDTH = 360
+        private const val ANALYSIS_FRAME_HEIGHT = 480
 
         /**
          * The plan for [track] against the desktop [reference] of the same video. Fails when the

@@ -1,14 +1,14 @@
 """Extracts a landmark recording from a video (ADR-0014).
 
 Runs MediaPipe Pose Landmarker in video mode, with one of the model files the app ships
-(Full by default, as the test fixtures use; --model lite for the app's fixed variant), over
+(Lite by default, the app's fixed variant (ADR-0015); --model full for comparisons), over
 every frame of the video, and writes a landmark recording with source "video" in the format
 of docs/landmark-recording.md. The recording holds the raw landmarks only: the analysis step
 (`./gradlew :analysis-core:analyzeRecordings`) fills in framing, primary angle, measured side
 and rules version with the app's own analysis core. make_fixtures.py runs both steps.
 
 Usage:
-    python video_to_recording.py VIDEO --exercise LAT_PULLDOWN --camera-position side --output OUT.csv [--model lite]
+    python video_to_recording.py VIDEO --exercise LAT_PULLDOWN --camera-position side --output OUT.csv [--model full]
 
 No frame is ever written anywhere: frames are read, analysed in memory and dropped (ADR-0005).
 """
@@ -33,10 +33,9 @@ PUBSPEC = REPO / "pubspec.yaml"
 
 FORMAT_VERSION = 1
 
-# Videos are fitted into a 480x640 upright frame, the app's analysis size until SCRUM-55. The app
-# now analyses 360x480; the fixtures keep this size until F2 revisits them (ADR-0015).
-ANALYSIS_FRAME_WIDTH = 480
-ANALYSIS_FRAME_HEIGHT = 640
+# Videos are fitted into the app's 360x480 upright analysis frame (ADR-0011, ADR-0014).
+ANALYSIS_FRAME_WIDTH = 360
+ANALYSIS_FRAME_HEIGHT = 480
 
 EXERCISES = ("LEG_PRESS_45", "LAT_PULLDOWN", "LEG_EXTENSION")
 CAMERA_POSITIONS = ("side", "oblique", "front")
@@ -56,9 +55,9 @@ DECIMALS = 4
 
 
 def analysis_size(width: int, height: int) -> tuple[int, int]:
-    """The largest size within the 480x640 analysis frame that keeps the video's aspect ratio.
+    """The largest size within the 360x480 analysis frame that keeps the video's aspect ratio.
 
-    A 1080x1920 portrait video becomes 360x640: the same height as the app's frame, and the
+    A 1080x1920 portrait video becomes 270x480: the same height as the app's frame, and the
     whole field of view. Videos are never enlarged.
     """
     scale = min(ANALYSIS_FRAME_WIDTH / width, ANALYSIS_FRAME_HEIGHT / height, 1.0)
@@ -87,7 +86,7 @@ def convert(
     camera_position: str,
     output: Path,
     participant_code: str = "DEV",
-    model_variant: str = "FULL",
+    model_variant: str = "LITE",
 ) -> int:
     """Writes the recording of `video`, made with the `model_variant` model, to `output` and returns the number of frames."""
     capture = cv2.VideoCapture(str(video))
@@ -168,7 +167,7 @@ def main(argv: list[str]) -> None:
     parser.add_argument("--camera-position", required=True, choices=CAMERA_POSITIONS)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--participant-code", default="DEV", help="never a name or an email (default DEV)")
-    parser.add_argument("--model", default="full", choices=[variant.lower() for variant in MODELS], help="the pose model (default full)")
+    parser.add_argument("--model", default="lite", choices=[variant.lower() for variant in MODELS], help="the pose model (default lite, the app's)")
     args = parser.parse_args(argv)
     frames = convert(
         args.video, args.exercise, args.camera_position, args.output, args.participant_code, args.model.upper()
