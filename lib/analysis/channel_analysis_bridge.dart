@@ -72,8 +72,8 @@ class ChannelAnalysisBridge implements AnalysisBridge {
           emittedAtMs: emittedAtMs,
           personDetected: map['person_detected']! as bool,
           isValid: map['is_valid']! as bool,
-          // Both sides list the same joints; one this version doesn't know is left out.
-          missingJoints: (map['missing_joints']! as List<Object?>).map((code) => Joint.fromCode(code! as String)).nonNulls.toList(),
+          // Both sides list the same body points; one this version doesn't know is left out.
+          missingPoints: (map['missing_points']! as List<Object?>).map((code) => BodyPoint.fromCode(code! as String)).nonNulls.toList(),
           measuredSide: Side.fromCode(map['measured_side'] as String?),
         ),
       'performance' => PerformanceEvent(

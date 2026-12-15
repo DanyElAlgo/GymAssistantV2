@@ -26,7 +26,7 @@ class EventEmitter : EventChannel.StreamHandler {
 
     /**
      * `framing`, when the result changes: whether a person is seen, whether framing is valid,
-     * the missing joints by name, without side (ADR-0012), and the measured side once valid.
+     * the missing body points by name, without side (ADR-0012), and the measured side once valid.
      */
     fun emitFraming(result: FrameAnalysis) {
         emit(
@@ -34,7 +34,7 @@ class EventEmitter : EventChannel.StreamHandler {
             mapOf(
                 "person_detected" to result.personDetected,
                 "is_valid" to result.framingValid,
-                "missing_joints" to result.missingJoints.map { it.code },
+                "missing_points" to result.missingPoints.map { it.code },
                 "measured_side" to result.measuredSide?.code,
             ),
         )

@@ -13,15 +13,15 @@ import kotlinx.serialization.json.longOrNull
 /**
  * What one exercise is analysed with, taken from one rules file (Diseño §8.5, ADR-0006).
  *
- * [requiredJoints] are named without a side (ADR-0012). A landmark counts as seen when its
- * visibility is at least [minVisibility], and framing is valid once every required joint has
+ * [requiredPoints] are named without a side (ADR-0012). A landmark counts as seen when its
+ * visibility is at least [minVisibility], and framing is valid once every required body point has
  * been seen for [minValidFramingMs] without interruption. Landmark coordinates are smoothed
  * with the 1€ filter's [filter] parameters.
  */
 data class ExerciseConfig(
     val version: String,
     val exercise: Exercise,
-    val requiredJoints: List<Joint>,
+    val requiredPoints: List<BodyPoint>,
     val minVisibility: Float,
     val minValidFramingMs: Long,
     val filter: OneEuroParameters,
@@ -39,7 +39,7 @@ class InvalidRulesException(message: String) : Exception(message)
  * Reads and validates a rules file (Diseño §8.5, format of version 0.1.0).
  *
  * Every field is required and none may be `null`, since every version has concrete values
- * (ADR-0006). Each exercise must appear exactly once, and unknown exercises or joints are
+ * (ADR-0006). Each exercise must appear exactly once, and unknown exercises or body points are
  * rejected. Fields the format does not define are ignored. An invalid file is refused, never
  * replaced by other values.
  */
@@ -75,15 +75,15 @@ object RulesLoader {
             val code = entry.string("code")
             val exercise = Exercise.fromCode(code) ?: throw InvalidRulesException("Unknown exercise $code")
             if (exercise in exercises) throw InvalidRulesException("Exercise $code appears twice")
-            val joints = entry.array("required_joints").map { joint ->
-                val name = joint.asString("a required joint of $code")
-                Joint.fromCode(name) ?: throw InvalidRulesException("Unknown joint $name in $code")
+            val points = entry.array("required_points").map { point ->
+                val name = point.asString("a required body point of $code")
+                BodyPoint.fromCode(name) ?: throw InvalidRulesException("Unknown body point $name in $code")
             }
-            if (joints.isEmpty()) throw InvalidRulesException("$code requires no joints")
+            if (points.isEmpty()) throw InvalidRulesException("$code requires no body points")
             exercises[exercise] = ExerciseConfig(
                 version = version,
                 exercise = exercise,
-                requiredJoints = joints,
+                requiredPoints = points,
                 minVisibility = minVisibility.toFloat(),
                 minValidFramingMs = minValidFramingMs,
                 filter = filter,

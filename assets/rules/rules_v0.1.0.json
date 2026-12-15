@@ -10,15 +10,15 @@
   "exercises": [
     {
       "code": "LEG_PRESS_45",
-      "required_joints": ["hip", "knee", "ankle"]
+      "required_points": ["hip", "knee", "ankle"]
     },
     {
       "code": "LAT_PULLDOWN",
-      "required_joints": ["shoulder", "elbow", "wrist"]
+      "required_points": ["shoulder", "elbow", "wrist"]
     },
     {
       "code": "LEG_EXTENSION",
-      "required_joints": ["hip", "knee", "ankle"]
+      "required_points": ["hip", "knee", "ankle"]
     }
   ]
 }

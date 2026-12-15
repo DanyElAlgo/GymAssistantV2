@@ -134,7 +134,7 @@ void main() {
 
     expect(isEnabled(tester, startButton), isFalse);
 
-    bridge.emit(framing(missing: [Joint.wrist]));
+    bridge.emit(framing(missing: [BodyPoint.wrist]));
     await tester.pumpAndSettle();
     expect(isEnabled(tester, startButton), isFalse);
 
@@ -143,7 +143,7 @@ void main() {
     expect(isEnabled(tester, startButton), isTrue);
     expect(find.text('Listo, puedes empezar'), findsOneWidget);
 
-    bridge.emit(framing(missing: [Joint.elbow]));
+    bridge.emit(framing(missing: [BodyPoint.elbow]));
     await tester.pumpAndSettle();
     expect(isEnabled(tester, startButton), isFalse);
     expect(find.text('Listo, puedes empezar'), findsNothing);
@@ -160,7 +160,7 @@ void main() {
     await pumpApp(tester, bridge: bridge);
     await openFraming(tester);
 
-    bridge.emit(framing(missing: [Joint.wrist]));
+    bridge.emit(framing(missing: [BodyPoint.wrist]));
     await tester.pumpAndSettle();
 
     final screenHeight = tester.view.physicalSize.height / tester.view.devicePixelRatio;
@@ -173,21 +173,32 @@ void main() {
     await pumpApp(tester, bridge: bridge);
     await openFraming(tester);
 
-    bridge.emit(framing(missing: [Joint.wrist]));
+    bridge.emit(framing(missing: [BodyPoint.wrist]));
     await tester.pumpAndSettle();
     expect(find.text('Fuera de la imagen: muñeca'), findsOneWidget);
 
-    bridge.emit(framing(missing: [Joint.elbow, Joint.wrist]));
+    bridge.emit(framing(missing: [BodyPoint.elbow, BodyPoint.wrist]));
     await tester.pumpAndSettle();
     expect(find.text('Fuera de la imagen: codo, muñeca'), findsOneWidget);
   });
 
-  testWidgets('it warns when it sees no person, instead of listing every joint', (tester) async {
+  testWidgets('it names the ear, the nose, the heel and the foot index', (tester) async {
     final bridge = FakeAnalysisBridge();
     await pumpApp(tester, bridge: bridge);
     await openFraming(tester);
 
-    bridge.emit(framing(personDetected: false, missing: [Joint.shoulder, Joint.elbow, Joint.wrist]));
+    bridge.emit(framing(missing: [BodyPoint.ear, BodyPoint.nose, BodyPoint.heel, BodyPoint.footIndex]));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fuera de la imagen: oreja, nariz, talón, punta del pie'), findsOneWidget);
+  });
+
+  testWidgets('it warns when it sees no person, instead of listing every body point', (tester) async {
+    final bridge = FakeAnalysisBridge();
+    await pumpApp(tester, bridge: bridge);
+    await openFraming(tester);
+
+    bridge.emit(framing(personDetected: false, missing: [BodyPoint.shoulder, BodyPoint.elbow, BodyPoint.wrist]));
     await tester.pumpAndSettle();
 
     expect(find.text('No veo a nadie. Ponte frente a la cámara.'), findsOneWidget);
@@ -195,7 +206,7 @@ void main() {
     expect(isEnabled(tester, startButton), isFalse);
   });
 
-  testWidgets('with every joint in view but not yet for long enough, it asks to hold the position', (tester) async {
+  testWidgets('with every body point in view but not yet for long enough, it asks to hold the position', (tester) async {
     final bridge = FakeAnalysisBridge();
     await pumpApp(tester, bridge: bridge);
     await openFraming(tester);

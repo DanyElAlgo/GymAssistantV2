@@ -119,11 +119,11 @@
   "@framingNoPerson": {
     "description": "P08, when the camera sees no person (HU-10)."
   },
-  "framingMissingJoints": "Fuera de la imagen: {joints}",
-  "@framingMissingJoints": {
-    "description": "P08, the required body parts the camera does not see (HU-10), as a comma-separated list of joint names.",
+  "framingMissingPoints": "Fuera de la imagen: {points}",
+  "@framingMissingPoints": {
+    "description": "P08, the required body parts the camera does not see (HU-10), as a comma-separated list of body point names.",
     "placeholders": {
-      "joints": {
+      "points": {
         "type": "String"
       }
     }
@@ -148,28 +148,44 @@
   "@analysisConfigInvalid": {
     "description": "P08, when the rules file is invalid (INVALID_CONFIG)."
   },
-  "jointShoulder": "hombro",
-  "@jointShoulder": {
+  "bodyPointNose": "nariz",
+  "@bodyPointNose": {
     "description": "A body part named without its side, in a list of parts out of view."
   },
-  "jointElbow": "codo",
-  "@jointElbow": {
+  "bodyPointEar": "oreja",
+  "@bodyPointEar": {
     "description": "A body part named without its side, in a list of parts out of view."
   },
-  "jointWrist": "muñeca",
-  "@jointWrist": {
+  "bodyPointShoulder": "hombro",
+  "@bodyPointShoulder": {
     "description": "A body part named without its side, in a list of parts out of view."
   },
-  "jointHip": "cadera",
-  "@jointHip": {
+  "bodyPointElbow": "codo",
+  "@bodyPointElbow": {
     "description": "A body part named without its side, in a list of parts out of view."
   },
-  "jointKnee": "rodilla",
-  "@jointKnee": {
+  "bodyPointWrist": "muñeca",
+  "@bodyPointWrist": {
     "description": "A body part named without its side, in a list of parts out of view."
   },
-  "jointAnkle": "tobillo",
-  "@jointAnkle": {
+  "bodyPointHip": "cadera",
+  "@bodyPointHip": {
+    "description": "A body part named without its side, in a list of parts out of view."
+  },
+  "bodyPointKnee": "rodilla",
+  "@bodyPointKnee": {
+    "description": "A body part named without its side, in a list of parts out of view."
+  },
+  "bodyPointAnkle": "tobillo",
+  "@bodyPointAnkle": {
+    "description": "A body part named without its side, in a list of parts out of view."
+  },
+  "bodyPointHeel": "talón",
+  "@bodyPointHeel": {
+    "description": "A body part named without its side, in a list of parts out of view."
+  },
+  "bodyPointFootIndex": "punta del pie",
+  "@bodyPointFootIndex": {
     "description": "A body part named without its side, in a list of parts out of view."
   },
   "debugPanelSide": "Lado medido: {side}",

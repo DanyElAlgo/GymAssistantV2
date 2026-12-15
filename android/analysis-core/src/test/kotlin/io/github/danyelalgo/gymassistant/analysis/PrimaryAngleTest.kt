@@ -16,7 +16,7 @@ class PrimaryAngleTest {
     @Test
     fun `the lat pulldown is measured at the elbow, between shoulder and wrist`() {
         // The forearm points sideways from the elbow, the upper arm straight up.
-        val rightAngle = mapOf(Joint.WRIST to (0.7f to 0.4f))
+        val rightAngle = mapOf(BodyPoint.WRIST to (0.7f to 0.4f))
 
         assertEquals(90.0, angleOnceFramed(Exercise.LAT_PULLDOWN, rightAngle), TOLERANCE)
         assertEquals(180.0, angleOnceFramed(Exercise.LAT_PULLDOWN, emptyMap()), TOLERANCE)
@@ -24,7 +24,7 @@ class PrimaryAngleTest {
 
     @Test
     fun `the leg press and the leg extension are measured at the knee, between hip and ankle`() {
-        val rightAngle = mapOf(Joint.ANKLE to (0.7f to 0.65f))
+        val rightAngle = mapOf(BodyPoint.ANKLE to (0.7f to 0.65f))
 
         assertEquals(90.0, angleOnceFramed(Exercise.LEG_PRESS_45, rightAngle), TOLERANCE)
         assertEquals(90.0, angleOnceFramed(Exercise.LEG_EXTENSION, rightAngle), TOLERANCE)
@@ -35,7 +35,7 @@ class PrimaryAngleTest {
     fun `angles are measured in image pixels, not in coordinates normalised to each axis`() {
         // The wrist is 96 px right of and 96 px above the elbow: 45° from the upper arm. In
         // normalised coordinates (0.2 across, 0.15 up) it would read as 53°.
-        val diagonal = mapOf(Joint.WRIST to (0.7f to 0.25f))
+        val diagonal = mapOf(BodyPoint.WRIST to (0.7f to 0.25f))
 
         assertEquals(45.0, angleOnceFramed(Exercise.LAT_PULLDOWN, diagonal), TOLERANCE)
     }
@@ -50,7 +50,7 @@ class PrimaryAngleTest {
 
     @Test
     fun `a still pose keeps its angle through the filter`() {
-        val still = mapOf(Joint.WRIST to (0.7f to 0.4f))
+        val still = mapOf(BodyPoint.WRIST to (0.7f to 0.4f))
 
         val angles = PoseAnalyzer(config(Exercise.LAT_PULLDOWN))
             .analyzeAll(everyTenthOfASecond(0L..5_000L) { t -> pose(t, at = still) })
@@ -64,7 +64,7 @@ class PrimaryAngleTest {
     fun `a sudden change of pose is smoothed, and the angle converges to the new one`() {
         // Straight arm until 2 000 ms, then the forearm jumps sideways.
         val poses = everyTenthOfASecond(0L..2_000L) { t -> pose(t) } +
-            everyTenthOfASecond(2_100L..3_500L) { t -> pose(t, at = mapOf(Joint.WRIST to (0.7f to 0.4f))) }
+            everyTenthOfASecond(2_100L..3_500L) { t -> pose(t, at = mapOf(BodyPoint.WRIST to (0.7f to 0.4f))) }
 
         val angles = PoseAnalyzer(config(Exercise.LAT_PULLDOWN)).analyzeAll(poses).drop(20).map { it.primaryAngle!! }
 
@@ -75,7 +75,7 @@ class PrimaryAngleTest {
         assertEquals(90.0, angles.last(), 0.5)
     }
 
-    private fun angleOnceFramed(exercise: Exercise, at: Map<Joint, Pair<Float, Float>>): Double =
+    private fun angleOnceFramed(exercise: Exercise, at: Map<BodyPoint, Pair<Float, Float>>): Double =
         PoseAnalyzer(config(exercise)).analyzeAll(everyTenthOfASecond(0L..2_000L) { t -> pose(t, at = at) }).last().primaryAngle!!
 
     private companion object {

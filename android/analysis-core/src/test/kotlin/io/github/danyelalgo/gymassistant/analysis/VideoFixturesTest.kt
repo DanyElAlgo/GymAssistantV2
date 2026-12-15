@@ -78,7 +78,7 @@ class VideoFixturesTest {
         /** The author is in place within a few seconds of starting each video. */
         const val MAX_FRAMING_START_MS = 5_000L
 
-        /** In front of the camera, the person and the joints the exercise needs are almost never lost. */
+        /** In front of the camera, the person and the body points the exercise needs are almost never lost. */
         const val MIN_VALID_SHARE = 0.95
     }
 }
