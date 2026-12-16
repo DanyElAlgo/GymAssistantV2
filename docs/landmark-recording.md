@@ -26,7 +26,7 @@ pandas reads one with `pd.read_csv(path, comment="#")`.
 | `participant_code` | yes | The participant's code (`DEV` by default), never a name or an email. |
 | `exercise` | yes | `LEG_PRESS_45`, `LAT_PULLDOWN` or `LEG_EXTENSION` (Diseño §12.1). |
 | `measured_side` | no | `left` or `right`: the side the analysis measured. Empty if framing never became valid, or if the recording has not been analysed. |
-| `rules_version` | no | The rules version the analysis used, such as `0.1.0`. Empty if not analysed. |
+| `rules_version` | no | The rules version the analysis used, such as `0.2.0`. Empty if not analysed. |
 | `model_variant` | yes | The pose model: `FULL` or `LITE`. |
 | `app_version` | yes | The app's version (`pubspec.yaml`), such as `1.0.0+1`. For `video`, the version whose analysis core and model processed it. |
 | `image_width`, `image_height` | yes | The analysed frame's upright size in pixels, as delivered: 360×480 in the app, scaled down from the camera's 480×640 (unscaled 480×640 before SCRUM-55), 270×480 for the author's 1080×1920 videos (360×640 before F2). |

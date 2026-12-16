@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymassistant/analysis/analysis_bridge.dart';
+import 'package:gymassistant/analysis/analysis_event.dart';
 import 'package:gymassistant/analysis/body.dart';
+import 'package:gymassistant/analysis/repetition.dart';
 import 'package:gymassistant/analysis/rules_version.dart';
 import 'package:gymassistant/training/exercise.dart';
 
@@ -10,6 +12,13 @@ import '../support/test_app.dart';
 import '../support/training.dart';
 
 final finishButton = find.widgetWithText(FilledButton, 'Terminar');
+
+final repetitionCount = find.byKey(const Key('repetition-count'));
+
+String shownCount(WidgetTester tester) => tester.widget<Text>(repetitionCount).data!;
+
+RepetitionEvent repetition(int number) =>
+    RepetitionEvent(emittedAtMs: 0, number: number, durationMs: 2000, isCorrect: true, errors: const [], minAngle: 60, maxAngle: 126);
 
 /// Opens P08 for the lat pulldown, waits for valid framing and starts the set (P09).
 Future<void> openSet(WidgetTester tester, FakeAnalysisBridge bridge) async {
@@ -119,4 +128,68 @@ void main() {
 
     expect(bridge.startSetCalls, hasLength(1));
   });
+
+  testWidgets('P09 counts from 0, one more as each repetition closes', (tester) async {
+    final bridge = FakeAnalysisBridge();
+    await pumpApp(tester, bridge: bridge);
+    await openSet(tester, bridge);
+
+    expect(shownCount(tester), '0');
+    expect(find.text('Repeticiones'), findsOneWidget);
+
+    bridge.emit(repetition(1));
+    await tester.pumpAndSettle();
+    expect(shownCount(tester), '1');
+
+    bridge.emit(repetition(2));
+    await tester.pumpAndSettle();
+    expect(shownCount(tester), '2');
+  });
+
+  testWidgets('P09 shows the phase the set is in, waiting for the start position until the first phase arrives',
+      (tester) async {
+    final bridge = FakeAnalysisBridge();
+    await pumpApp(tester, bridge: bridge);
+    await openSet(tester, bridge);
+
+    expect(find.text('En espera'), findsOneWidget);
+
+    for (final (phase, text) in [
+      (Phase.start, 'Posición inicial'),
+      (Phase.outward, 'Ida'),
+      (Phase.turnaround, 'Extremo del recorrido'),
+      (Phase.returning, 'Regreso'),
+      (Phase.idle, 'En espera'),
+    ]) {
+      bridge.emit(PhaseEvent(emittedAtMs: 0, phase: phase));
+      await tester.pumpAndSettle();
+      expect(find.text(text), findsOneWidget, reason: phase.code);
+    }
+  });
+
+  for (final (locale, exercise, openCamera, start, label, phase) in [
+    (const Locale('en'), 'Lat pulldown', 'Ready, open camera', 'Start', 'Repetitions', 'Turnaround'),
+    (const Locale('pt'), 'Puxada frontal', 'Pronto, abrir câmera', 'Começar', 'Repetições', 'Extremo do movimento'),
+  ]) {
+    testWidgets('the counter and the phase are translated (${locale.languageCode})', (tester) async {
+      final bridge = FakeAnalysisBridge();
+      await pumpApp(tester, bridge: bridge, locale: locale);
+      await tester.tap(find.text(exercise));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(openCamera));
+      await tester.pumpAndSettle();
+      bridge.emit(framing(isValid: true, side: Side.left));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, start));
+      await tester.pumpAndSettle();
+
+      bridge.emit(const PhaseEvent(emittedAtMs: 0, phase: Phase.turnaround));
+      bridge.emit(repetition(1));
+      await tester.pumpAndSettle();
+
+      expect(find.text(label), findsOneWidget);
+      expect(find.text(phase), findsOneWidget);
+      expect(shownCount(tester), '1');
+    });
+  }
 }

@@ -2,9 +2,17 @@ package io.github.danyelalgo.gymassistant.analysis
 
 // Synthetic poses and configurations shared by the core's tests.
 
-/** A configuration for [exercise] with the provisional values of rules 0.1.0. */
+import kotlin.math.cos
+import kotlin.math.sin
+
+/**
+ * A configuration for [exercise] with the provisional framing and filter values of rules 0.2.0,
+ * and phase thresholds chosen for the tests: the knee closes from 145–180° to 115° in the leg
+ * press, the elbow from 125–180° to 110° in the lat pulldown, and the knee opens from 60–115° to
+ * 135° in the leg extension, each with 10° of hysteresis and up to 1 s of lost framing.
+ */
 internal fun config(exercise: Exercise) = ExerciseConfig(
-    version = "0.1.0",
+    version = "0.2.0",
     exercise = exercise,
     requiredPoints = when (exercise) {
         Exercise.LAT_PULLDOWN -> listOf(BodyPoint.SHOULDER, BodyPoint.ELBOW, BodyPoint.WRIST)
@@ -13,6 +21,18 @@ internal fun config(exercise: Exercise) = ExerciseConfig(
     minVisibility = 0.5f,
     minValidFramingMs = 2_000,
     filter = OneEuroParameters(minCutoffHz = 1.0, beta = 0.0, dCutoffHz = 1.0),
+    startBand = when (exercise) {
+        Exercise.LEG_PRESS_45 -> AngleBand(145.0, 180.0)
+        Exercise.LAT_PULLDOWN -> AngleBand(125.0, 180.0)
+        Exercise.LEG_EXTENSION -> AngleBand(60.0, 115.0)
+    },
+    limit = when (exercise) {
+        Exercise.LEG_PRESS_45 -> 115.0
+        Exercise.LAT_PULLDOWN -> 110.0
+        Exercise.LEG_EXTENSION -> 135.0
+    },
+    hysteresis = 10.0,
+    maxLostFramingMs = 1_000,
 )
 
 /** One pose every 100 ms over [range], made by [poseAt] from its timestamp. */
@@ -70,3 +90,23 @@ private val STRAIGHT_Y = mapOf(
     BodyPoint.HEEL to 0.85f,
     BodyPoint.FOOT_INDEX to 0.85f,
 )
+
+/**
+ * A pose at [t] ms in which [exercise]'s primary angle measures [degrees] on both sides: the
+ * segment to its start point goes 96 px straight up from the vertex, and the one to its end point
+ * 96 px long, turned [degrees] away from it. Every other landmark is as in [pose].
+ */
+internal fun poseWithAngle(t: Long, exercise: Exercise, degrees: Double): Pose {
+    val (start, vertex, end) = exercise.primaryAngle
+    val radians = Math.toRadians(degrees)
+    return pose(
+        t,
+        at = mapOf(
+            start to (0.5f to 0.25f),
+            vertex to (0.5f to 0.4f),
+            end to ((0.5 + SEGMENT_PX * sin(radians) / FRAME_WIDTH).toFloat() to (0.4 - SEGMENT_PX * cos(radians) / FRAME_HEIGHT).toFloat()),
+        ),
+    )
+}
+
+private const val SEGMENT_PX = 96.0

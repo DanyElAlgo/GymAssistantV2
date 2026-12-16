@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../analysis/analysis_bridge.dart';
 import '../analysis/analysis_event.dart';
 import '../analysis/analysis_providers.dart';
+import '../analysis/repetition.dart';
 import '../l10n/app_localizations.dart';
 import '../research/research_build.dart';
 import '../routing/app_router.dart';
@@ -15,10 +16,10 @@ import 'exercise.dart';
 import 'exercise_presentation.dart';
 import 'portrait_lock.dart';
 
-/// P09, Serie en curso, in its F1 form (SCRUM-51): the camera with the skeleton and a finish
-/// button, without a counter yet. P08 starts the set and leaves the camera running, and this
-/// screen takes it over, so the measured side chosen there stays fixed (ADR-0012); the screen
-/// warns when framing is lost.
+/// P09, Serie en curso: the camera with the skeleton, the repetition counter and the phase
+/// (HU-11, DE-01), and a finish button. P08 starts the set and leaves the camera running, and
+/// this screen takes it over, so the measured side chosen there stays fixed (ADR-0012); the
+/// screen warns when framing is lost.
 ///
 /// Finishing, or going back, stops the set and returns to P06 until P10 and the discard dialog
 /// arrive in F2. The camera is released when the screen closes.
@@ -42,12 +43,28 @@ class _SetScreenState extends ConsumerState<SetScreen> {
   /// The latest framing result during the set; null while nothing has changed since P08.
   FramingEvent? _framing;
 
+  /// The repetitions counted so far: the number of the last one closed.
+  var _repetitions = 0;
+
+  /// The set starts in IDLE, waiting for the start position, until the first `phase` arrives.
+  var _phase = Phase.idle;
+
   @override
   void initState() {
     super.initState();
     _bridge = ref.read(analysisBridgeProvider);
     _events = _bridge.events.listen((event) {
-      if (event is FramingEvent && mounted) setState(() => _framing = event);
+      if (!mounted) return;
+      switch (event) {
+        case FramingEvent():
+          setState(() => _framing = event);
+        case PhaseEvent(:final phase):
+          setState(() => _phase = phase);
+        case RepetitionEvent(:final number):
+          setState(() => _repetitions = number);
+        case PerformanceEvent():
+          break;
+      }
     });
   }
 
@@ -95,6 +112,11 @@ class _SetScreenState extends ConsumerState<SetScreen> {
                 fit: StackFit.expand,
                 children: [
                   _bridge.cameraView(onCreated: _takeOverCamera),
+                  Positioned(
+                    top: 16,
+                    right: 16,
+                    child: _Progress(repetitions: _repetitions, phase: _phase),
+                  ),
                   if (ref.watch(debugPanelProvider) case final debugPanel?)
                     Positioned(top: 16, left: 16, child: debugPanel(_bridge.events, ref.watch(wallClockMsProvider))),
                   Positioned(
@@ -114,6 +136,49 @@ class _SetScreenState extends ConsumerState<SetScreen> {
       ),
     );
   }
+}
+
+/// The repetition counter and the phase, large enough to read from the machine.
+class _Progress extends StatelessWidget {
+  const _Progress({required this.repetitions, required this.phase});
+
+  final int repetitions;
+  final Phase phase;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '$repetitions',
+              key: const Key('repetition-count'),
+              style: text.displayLarge?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            Text(l10n.repetitionsLabel, style: text.titleMedium),
+            const SizedBox(height: 8),
+            Text(phase.localizedName(l10n), style: text.titleLarge),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// How a [Phase] is named on screen.
+extension on Phase {
+  String localizedName(AppLocalizations l10n) => switch (this) {
+        Phase.idle => l10n.phaseIdle,
+        Phase.start => l10n.phaseStart,
+        Phase.outward => l10n.phaseOutward,
+        Phase.turnaround => l10n.phaseTurnaround,
+        Phase.returning => l10n.phaseReturn,
+      };
 }
 
 /// The framing warning, if any, and the finish button.

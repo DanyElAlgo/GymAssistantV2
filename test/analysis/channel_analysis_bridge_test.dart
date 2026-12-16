@@ -4,6 +4,7 @@ import 'package:gymassistant/analysis/analysis_bridge.dart';
 import 'package:gymassistant/analysis/analysis_event.dart';
 import 'package:gymassistant/analysis/body.dart';
 import 'package:gymassistant/analysis/channel_analysis_bridge.dart';
+import 'package:gymassistant/analysis/repetition.dart';
 import 'package:gymassistant/training/exercise.dart';
 
 const methods = MethodChannel('gymassistant/analysis');
@@ -31,7 +32,7 @@ void main() {
   test('performance events arrive typed, and event types it does not know yet are skipped', () async {
     emit([
       {'type': 'performance', 't': 1700000000123, 'fps': 23.5, 'latency_ms': 71},
-      {'type': 'phase', 't': 1700000000200, 'phase': 'START'},
+      {'type': 'future_event', 't': 1700000000200, 'value': 1},
       {'type': 'performance', 't': 1700000001123, 'fps': 0.0, 'latency_ms': null},
     ]);
 
@@ -81,6 +82,53 @@ void main() {
     ]);
   });
 
+  test('phase events arrive typed, one per phase of DE-01', () async {
+    emit([
+      for (final (i, code) in ['IDLE', 'START', 'OUTWARD', 'TURNAROUND', 'RETURN'].indexed) {'type': 'phase', 't': 1700000000100 + i, 'phase': code},
+    ]);
+
+    final received = await ChannelAnalysisBridge().events.toList();
+
+    expect(received, const [
+      PhaseEvent(emittedAtMs: 1700000000100, phase: Phase.idle),
+      PhaseEvent(emittedAtMs: 1700000000101, phase: Phase.start),
+      PhaseEvent(emittedAtMs: 1700000000102, phase: Phase.outward),
+      PhaseEvent(emittedAtMs: 1700000000103, phase: Phase.turnaround),
+      PhaseEvent(emittedAtMs: 1700000000104, phase: Phase.returning),
+    ]);
+  });
+
+  test('repetition events arrive typed, with their errors by code and their angle range in degrees', () async {
+    emit([
+      {'type': 'repetition', 't': 1700000000300, 'number': 1, 'duration_ms': 1850, 'is_correct': true, 'errors': <Object?>[], 'min_angle': 61.5, 'max_angle': 126.0},
+      {
+        'type': 'repetition',
+        't': 1700000005300,
+        'number': 2,
+        'duration_ms': 2100,
+        'is_correct': false,
+        'errors': ['LPD_TORSO_SWING', 'LPD_BEHIND_NECK'],
+        'min_angle': 40,
+        'max_angle': 128.25,
+      },
+    ]);
+
+    final received = await ChannelAnalysisBridge().events.toList();
+
+    expect(received, const [
+      RepetitionEvent(emittedAtMs: 1700000000300, number: 1, durationMs: 1850, isCorrect: true, errors: [], minAngle: 61.5, maxAngle: 126),
+      RepetitionEvent(
+        emittedAtMs: 1700000005300,
+        number: 2,
+        durationMs: 2100,
+        isCorrect: false,
+        errors: [ErrorCode.lpdTorsoSwing, ErrorCode.lpdBehindNeck],
+        minAngle: 40,
+        maxAngle: 128.25,
+      ),
+    ]);
+  });
+
   test('checkFraming sends the exercise code and the rules version', () async {
     final calls = <MethodCall>[];
     answer((call) async {
@@ -88,10 +136,10 @@ void main() {
       return null;
     });
 
-    await ChannelAnalysisBridge().checkFraming(exercise: Exercise.legPress45, rulesVersion: '0.1.0');
+    await ChannelAnalysisBridge().checkFraming(exercise: Exercise.legPress45, rulesVersion: '0.2.0');
 
     expect(calls.single.method, 'checkFraming');
-    expect(calls.single.arguments, {'exercise': 'LEG_PRESS_45', 'rulesVersion': '0.1.0'});
+    expect(calls.single.arguments, {'exercise': 'LEG_PRESS_45', 'rulesVersion': '0.2.0'});
   });
 
   test('a native refusal arrives as an AnalysisException with its contract code', () async {
@@ -126,11 +174,11 @@ void main() {
     });
     final bridge = ChannelAnalysisBridge();
 
-    await bridge.startSet(exercise: Exercise.latPulldown, silentMode: false, rulesVersion: '0.1.0');
+    await bridge.startSet(exercise: Exercise.latPulldown, silentMode: false, rulesVersion: '0.2.0');
     final summary = await bridge.stopSet();
 
     expect(calls.first.method, 'startSet');
-    expect(calls.first.arguments, {'exercise': 'LAT_PULLDOWN', 'silentMode': false, 'rulesVersion': '0.1.0'});
+    expect(calls.first.arguments, {'exercise': 'LAT_PULLDOWN', 'silentMode': false, 'rulesVersion': '0.2.0'});
     expect(calls.last.method, 'stopSet');
     expect(summary.totalRepetitions, 8);
     expect(summary.correctRepetitions, 6);

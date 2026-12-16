@@ -132,8 +132,9 @@ class AnalysisController(
     }
 
     /**
-     * Diseño §11.4 `startSet`: fixes the measured side until [stopSet] (ADR-0012), and keeps the
-     * camera running while P09 takes over from P08 (see [detach]). The set goes on with the
+     * Diseño §11.4 `startSet`: fixes the measured side until [stopSet] (ADR-0012), starts counting
+     * repetitions, which emits `phase` and `repetition` (DE-01), and keeps the camera running
+     * while P09 takes over from P08 (see [detach]). The set goes on with the
      * framing check P08 started when it is for the same exercise and rules, so the side chosen
      * there is the one measured; otherwise it starts its own. Fails like [checkFraming]. F1 has
      * no alerts yet, so silent mode changes nothing.
@@ -161,15 +162,16 @@ class AnalysisController(
     }
 
     /**
-     * Diseño §11.4 `stopSet`: ends the set and returns its repetition counts, which stay at
-     * zero until the repetition state machine arrives in F2. Fails with `NO_ACTIVE_SET`.
+     * Diseño §11.4 `stopSet`: ends the set, discarding the repetition in progress, and returns
+     * its repetition counts as a cross-check of the `repetition` events. Fails with
+     * `NO_ACTIVE_SET`.
      */
     fun stopSet(onDone: (summary: Map<String, Int>?, errorCode: String?, message: String?) -> Unit) {
         val session = activeSet ?: return onDone(null, NO_ACTIVE_SET, "No set is running")
-        synchronized(session) { session.analyzer.stopSet() }
+        val totals = synchronized(session) { session.analyzer.stopSet() }
         activeSet = null
         recorder.stopSet()
-        onDone(mapOf("total_repetitions" to 0, "correct_repetitions" to 0), null, null)
+        onDone(mapOf("total_repetitions" to totals.totalRepetitions, "correct_repetitions" to totals.correctRepetitions), null, null)
     }
 
     fun releaseCamera() {
@@ -222,7 +224,7 @@ class AnalysisController(
         synchronized(measurementLock) { monitor?.recordFrame(capturedAtMs, analyzedAtMs = clock()) }
         val size = analysisSize
         val session = this.session
-        val result = session?.let { synchronized(it) { it.analyzer.analyze(pose) } }
+        val result = session?.let { synchronized(it) { it.analyzer.analyze(pose, capturedAtMs) } }
         // The primary angle never crosses the channel (ADR-0004): during a set, the camera view
         // draws it beside its joint, in the research build only.
         val inSet = session != null && session === activeSet
@@ -232,11 +234,25 @@ class AnalysisController(
 
         if (session == null || result == null) return
         // The angle changes every frame; framing is reported only when it changes.
-        val framingResult = result.copy(primaryAngle = null)
+        val framingResult = result.copy(primaryAngle = null, phase = null, phasesEntered = emptyList(), repetition = null)
         if (framingResult != session.lastResult) {
             session.lastResult = framingResult
             // A session replaced or released meanwhile no longer speaks for P08 or P09.
             mainHandler.post { if (this.session === session) emitter.emitFraming(framingResult) }
+        }
+        if (inSet) emitRepetitionEvents(session, result)
+    }
+
+    // On MediaPipe's thread: `phase` for each phase the frame entered, then `repetition` if it closed one.
+    private fun emitRepetitionEvents(session: AnalysisSession, result: FrameAnalysis) {
+        val phases = result.phasesEntered
+        val repetition = result.repetition
+        if (phases.isEmpty() && repetition == null) return
+        // A set stopped meanwhile no longer speaks for P09.
+        mainHandler.post {
+            if (activeSet !== session) return@post
+            phases.forEach(emitter::emitPhase)
+            repetition?.let(emitter::emitRepetition)
         }
     }
 

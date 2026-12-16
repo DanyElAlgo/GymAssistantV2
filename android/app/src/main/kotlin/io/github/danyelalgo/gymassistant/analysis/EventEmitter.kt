@@ -40,6 +40,26 @@ class EventEmitter : EventChannel.StreamHandler {
         )
     }
 
+    /** `phase`, for each phase the repetition enters during a set (DE-01), in order. */
+    fun emitPhase(phase: Phase) {
+        emit("phase", mapOf("phase" to phase.code))
+    }
+
+    /** `repetition`, as each one closes: its number from 1, duration, errors and angle range in degrees. */
+    fun emitRepetition(repetition: Repetition) {
+        emit(
+            "repetition",
+            mapOf(
+                "number" to repetition.number,
+                "duration_ms" to repetition.durationMs,
+                "is_correct" to repetition.isCorrect,
+                "errors" to repetition.errors.map { it.code },
+                "min_angle" to repetition.minAngle,
+                "max_angle" to repetition.maxAngle,
+            ),
+        )
+    }
+
     private fun emit(type: String, fields: Map<String, Any?>) {
         sink?.success(mapOf("type" to type, "t" to System.currentTimeMillis()) + fields)
     }

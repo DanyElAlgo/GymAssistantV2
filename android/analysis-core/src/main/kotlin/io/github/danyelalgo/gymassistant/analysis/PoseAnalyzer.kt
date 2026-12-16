@@ -7,7 +7,10 @@ package io.github.danyelalgo.gymassistant.analysis
  * every required body point when no person was detected. [measuredSide] is known while
  * [framingValid], and throughout a set once chosen. [primaryAngle], in degrees, is the
  * exercise's primary angle on the measured side from filtered coordinates; null while framing
- * is not valid.
+ * is not valid. During a set, [phase] is the repetition's phase after this frame (DE-01),
+ * [phasesEntered] the phases the frame went into, in order (one frame may cross several
+ * thresholds, and [phase] is then the last), and [repetition] the repetition it closed, if any.
+ * Outside a set, [phase] and [repetition] are null and [phasesEntered] is empty.
  */
 data class FrameAnalysis(
     val personDetected: Boolean,
@@ -15,6 +18,9 @@ data class FrameAnalysis(
     val missingPoints: List<BodyPoint>,
     val measuredSide: Side?,
     val primaryAngle: Double?,
+    val phase: Phase? = null,
+    val phasesEntered: List<Phase> = emptyList(),
+    val repetition: Repetition? = null,
 )
 
 /**
@@ -37,35 +43,52 @@ data class FrameAnalysis(
  * ([ExerciseConfig.filter]), in normalised image units; the filters start afresh each time
  * framing becomes valid.
  *
+ * During a set, the primary angle of each frame drives the repetition state machine
+ * ([RepetitionStateMachine], DE-01); frames without valid framing count towards its framing loss.
+ *
  * Not thread-safe: call it from one thread at a time.
  */
 class PoseAnalyzer(private val config: ExerciseConfig) {
 
     private var window: FramingWindow? = null
     private var measuredSide: Side? = null
-    private var inSet = false
     private var smoother: AngleSmoother? = null
 
-    /** Fixes the measured side until [stopSet]. */
+    /** The running set's state machine, between [startSet] and [stopSet]. */
+    private var repetitions: RepetitionStateMachine? = null
+
+    /** Fixes the measured side until [stopSet], and starts counting repetitions from `IDLE`. */
     fun startSet() {
-        inSet = true
+        repetitions = RepetitionStateMachine(config)
     }
 
-    /** Ends the set: the measured side is free again the next time framing is lost. */
-    fun stopSet() {
-        inSet = false
+    /**
+     * Ends the set and returns its counts; the repetition in progress, if any, is discarded. The
+     * measured side is free again the next time framing is lost.
+     */
+    fun stopSet(): SetTotals {
+        val totals = repetitions?.totals ?: SetTotals(totalRepetitions = 0, correctRepetitions = 0)
+        repetitions = null
+        return totals
     }
 
-    /** Analyses the next frame; [pose] is null when no person was detected in it. */
-    fun analyze(pose: Pose?): FrameAnalysis {
+    /**
+     * Analyses the next frame; [pose] is null when no person was detected in it. [timestampMs] is
+     * the frame's capture time, the pose's own by default: give it for a frame without a person,
+     * so a framing loss during a set is timed on it too.
+     */
+    fun analyze(pose: Pose?, timestampMs: Long? = pose?.timestampMs): FrameAnalysis {
         if (pose == null) {
             loseFraming()
-            return FrameAnalysis(
-                personDetected = false,
-                framingValid = false,
-                missingPoints = config.requiredPoints,
-                measuredSide = measuredSide,
-                primaryAngle = null,
+            return withRepetitions(
+                timestampMs,
+                FrameAnalysis(
+                    personDetected = false,
+                    framingValid = false,
+                    missingPoints = config.requiredPoints,
+                    measuredSide = measuredSide,
+                    primaryAngle = null,
+                ),
             )
         }
         val candidates = measuredSide?.let(::listOf) ?: Side.entries
@@ -74,7 +97,10 @@ class PoseAnalyzer(private val config: ExerciseConfig) {
         if (completeSides.isEmpty()) {
             loseFraming()
             val missing = missingBySide.values.minBy { it.size }
-            return FrameAnalysis(personDetected = true, framingValid = false, missingPoints = missing, measuredSide = measuredSide, primaryAngle = null)
+            return withRepetitions(
+                pose.timestampMs,
+                FrameAnalysis(personDetected = true, framingValid = false, missingPoints = missing, measuredSide = measuredSide, primaryAngle = null),
+            )
         }
 
         if (measuredSide == null) {
@@ -89,7 +115,20 @@ class PoseAnalyzer(private val config: ExerciseConfig) {
         }
         val side = measuredSide
         val angle = side?.let { (smoother ?: AngleSmoother(it).also { smoother = it }).angle(pose) }
-        return FrameAnalysis(personDetected = true, framingValid = side != null, missingPoints = emptyList(), measuredSide = side, primaryAngle = angle)
+        return withRepetitions(
+            pose.timestampMs,
+            FrameAnalysis(personDetected = true, framingValid = side != null, missingPoints = emptyList(), measuredSide = side, primaryAngle = angle),
+        )
+    }
+
+    /**
+     * [result] with the set's state machine advanced on it, during a set. A frame without a
+     * timestamp (no person, and none given) leaves the machine as it is.
+     */
+    private fun withRepetitions(timestampMs: Long?, result: FrameAnalysis): FrameAnalysis {
+        val machine = repetitions ?: return result
+        val advance = timestampMs?.let { machine.advance(it, result.primaryAngle) }
+        return result.copy(phase = machine.phase, phasesEntered = advance?.phasesEntered.orEmpty(), repetition = advance?.repetition)
     }
 
     /** Analyses [poses] in order, one result per frame. */
@@ -98,7 +137,7 @@ class PoseAnalyzer(private val config: ExerciseConfig) {
     private fun loseFraming() {
         window = null
         smoother = null
-        if (!inSet) measuredSide = null
+        if (repetitions == null) measuredSide = null
     }
 
     private fun missingOn(pose: Pose, side: Side): List<BodyPoint> =

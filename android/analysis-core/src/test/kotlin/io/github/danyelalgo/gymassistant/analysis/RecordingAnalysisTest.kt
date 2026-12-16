@@ -16,7 +16,7 @@ class RecordingAnalysisTest {
 
         val analyzed = raw.analyzedWith(config(Exercise.LAT_PULLDOWN))
 
-        assertEquals(videoHeader.copy(measuredSide = Side.LEFT, rulesVersion = "0.1.0"), analyzed.header)
+        assertEquals(videoHeader.copy(measuredSide = Side.LEFT, rulesVersion = "0.2.0"), analyzed.header)
         assertEquals(frames.map { it.landmarks }, analyzed.frames.map { it.landmarks })
         assertEquals(frames.map { it.timestampMs }, analyzed.frames.map { it.timestampMs })
         assertEquals(List(24) { false } + List(7) { true }, analyzed.frames.map { it.framingValid })

@@ -1,5 +1,6 @@
 package io.github.danyelalgo.gymassistant.analysis.devicecheck
 
+import io.github.danyelalgo.gymassistant.analysis.AngleBand
 import io.github.danyelalgo.gymassistant.analysis.BodyLandmark
 import io.github.danyelalgo.gymassistant.analysis.CameraPosition
 import io.github.danyelalgo.gymassistant.analysis.Exercise
@@ -53,12 +54,16 @@ internal fun reference(frames: Int, width: Int = 270, height: Int = 480): Landma
  * from the first frame, so each frame's primary angle is the raw one.
  */
 internal val passThrough = ExerciseConfig(
-    version = "0.1.0",
+    version = "0.2.0",
     exercise = Exercise.LAT_PULLDOWN,
     requiredPoints = listOf(BodyPoint.SHOULDER, BodyPoint.ELBOW, BodyPoint.WRIST),
     minVisibility = 0.5f,
     minValidFramingMs = 0,
     filter = OneEuroParameters(minCutoffHz = 1e9, beta = 0.0, dCutoffHz = 1.0),
+    startBand = AngleBand(125.0, 180.0),
+    limit = 110.0,
+    hysteresis = 10.0,
+    maxLostFramingMs = 1_000,
 )
 
 /**

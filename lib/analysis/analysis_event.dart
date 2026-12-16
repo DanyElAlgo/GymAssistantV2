@@ -1,9 +1,10 @@
 import 'package:flutter/foundation.dart';
 
 import 'body.dart';
+import 'repetition.dart';
 
 /// An event from the native analysis over `gymassistant/analysis/events`
-/// (Diseño §11.4). F1 emits `framing` and `performance`.
+/// (Diseño §11.4): `framing`, `phase`, `repetition` and `performance` so far.
 sealed class AnalysisEvent {
   const AnalysisEvent({required this.emittedAtMs});
 
@@ -50,6 +51,71 @@ final class FramingEvent extends AnalysisEvent {
   @override
   String toString() =>
       'FramingEvent(t: $emittedAtMs, person: $personDetected, valid: $isValid, missing: $missingPoints, side: $measuredSide)';
+}
+
+/// `phase`, on each change of the repetition's phase during a set (DE-01): one event per phase
+/// entered, in order, even when one frame goes through several.
+final class PhaseEvent extends AnalysisEvent {
+  const PhaseEvent({required super.emittedAtMs, required this.phase});
+
+  final Phase phase;
+
+  @override
+  bool operator ==(Object other) => other is PhaseEvent && other.emittedAtMs == emittedAtMs && other.phase == phase;
+
+  @override
+  int get hashCode => Object.hash(emittedAtMs, phase);
+
+  @override
+  String toString() => 'PhaseEvent(t: $emittedAtMs, phase: ${phase.code})';
+}
+
+/// `repetition`, as each repetition of the set closes (HU-11).
+///
+/// It spans from the moment the primary angle left the start band to the moment it came back:
+/// [durationMs] long, its joint angle between [minAngle] and [maxAngle] degrees.
+final class RepetitionEvent extends AnalysisEvent {
+  const RepetitionEvent({
+    required super.emittedAtMs,
+    required this.number,
+    required this.durationMs,
+    required this.isCorrect,
+    required this.errors,
+    required this.minAngle,
+    required this.maxAngle,
+  });
+
+  /// Its number in the set, from 1.
+  final int number;
+
+  final int durationMs;
+
+  /// Whether it has no detected errors.
+  final bool isCorrect;
+
+  /// The distinct posture errors confirmed during it.
+  final List<ErrorCode> errors;
+
+  final double minAngle;
+  final double maxAngle;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RepetitionEvent &&
+      other.emittedAtMs == emittedAtMs &&
+      other.number == number &&
+      other.durationMs == durationMs &&
+      other.isCorrect == isCorrect &&
+      listEquals(other.errors, errors) &&
+      other.minAngle == minAngle &&
+      other.maxAngle == maxAngle;
+
+  @override
+  int get hashCode => Object.hash(emittedAtMs, number, durationMs, isCorrect, Object.hashAll(errors), minAngle, maxAngle);
+
+  @override
+  String toString() =>
+      'RepetitionEvent(t: $emittedAtMs, number: $number, duration_ms: $durationMs, correct: $isCorrect, errors: $errors, angles: $minAngle–$maxAngle)';
 }
 
 /// `performance`, once per second, to measure RNF-01 and RNF-02.
