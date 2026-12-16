@@ -1,0 +1,43 @@
+{
+  "version": "0.2.0",
+  "min_visibility": 0.5,
+  "min_valid_framing_ms": 2000,
+  "one_euro_filter": {
+    "min_cutoff_hz": 1.0,
+    "beta": 0.0,
+    "d_cutoff_hz": 1.0
+  },
+  "feedback": {
+    "cooldown_ms": 3000,
+    "display_ms": 2000
+  },
+  "exercises": [
+    {
+      "code": "LEG_PRESS_45",
+      "required_points": ["hip", "knee", "ankle"],
+      "start_band": { "min": 145, "max": 180 },
+      "limit": 115,
+      "hysteresis": 10,
+      "max_lost_framing_ms": 1000,
+      "rules": []
+    },
+    {
+      "code": "LAT_PULLDOWN",
+      "required_points": ["shoulder", "elbow", "wrist"],
+      "start_band": { "min": 125, "max": 180 },
+      "limit": 110,
+      "hysteresis": 10,
+      "max_lost_framing_ms": 1000,
+      "rules": []
+    },
+    {
+      "code": "LEG_EXTENSION",
+      "required_points": ["hip", "knee", "ankle"],
+      "start_band": { "min": 60, "max": 115 },
+      "limit": 135,
+      "hysteresis": 10,
+      "max_lost_framing_ms": 1000,
+      "rules": []
+    }
+  ]
+}

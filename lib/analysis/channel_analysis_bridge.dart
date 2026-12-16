@@ -5,6 +5,7 @@ import '../training/exercise.dart';
 import 'analysis_bridge.dart';
 import 'analysis_event.dart';
 import 'body.dart';
+import 'repetition.dart';
 
 /// [AnalysisBridge] over the native channels of Diseño §11.4.
 class ChannelAnalysisBridge implements AnalysisBridge {
@@ -75,6 +76,20 @@ class ChannelAnalysisBridge implements AnalysisBridge {
           // Both sides list the same body points; one this version doesn't know is left out.
           missingPoints: (map['missing_points']! as List<Object?>).map((code) => BodyPoint.fromCode(code! as String)).nonNulls.toList(),
           measuredSide: Side.fromCode(map['measured_side'] as String?),
+        ),
+      'phase' => switch (Phase.fromCode(map['phase'] as String?)) {
+          final phase? => PhaseEvent(emittedAtMs: emittedAtMs, phase: phase),
+          null => null,
+        },
+      'repetition' => RepetitionEvent(
+          emittedAtMs: emittedAtMs,
+          number: map['number']! as int,
+          durationMs: map['duration_ms']! as int,
+          isCorrect: map['is_correct']! as bool,
+          // An error this version doesn't know is left out.
+          errors: (map['errors']! as List<Object?>).map((code) => ErrorCode.fromCode(code! as String)).nonNulls.toList(),
+          minAngle: (map['min_angle']! as num).toDouble(),
+          maxAngle: (map['max_angle']! as num).toDouble(),
         ),
       'performance' => PerformanceEvent(
           emittedAtMs: emittedAtMs,

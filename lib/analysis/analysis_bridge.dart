@@ -23,12 +23,13 @@ abstract interface class AnalysisBridge {
   Future<void> checkFraming({required Exercise exercise, required String rulesVersion});
 
   /// Starts a set of [exercise] with the thresholds of [rulesVersion]: from now until [stopSet]
-  /// the measured side stays fixed, and `framing` reports when framing is lost or regained.
-  /// Throws [AnalysisException] like [checkFraming].
+  /// the measured side stays fixed, `framing` reports when framing is lost or regained, and
+  /// `phase` and `repetition` follow the repetitions. Throws [AnalysisException] like
+  /// [checkFraming].
   Future<void> startSet({required Exercise exercise, required bool silentMode, required String rulesVersion});
 
-  /// Ends the set and returns the native repetition count, as a cross-check; zero until the
-  /// repetition count arrives in F2. Throws [AnalysisException] with
+  /// Ends the set, discarding the repetition in progress, and returns the native repetition
+  /// counts, as a cross-check of the `repetition` events. Throws [AnalysisException] with
   /// [AnalysisErrorCode.noActiveSet] when no set is running.
   Future<SetSummary> stopSet();
 

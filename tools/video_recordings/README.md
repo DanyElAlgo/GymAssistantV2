@@ -42,7 +42,7 @@ To re-run only the analysis, after changing the core or the rules version, the v
 
 ```sh
 cd android
-./gradlew :analysis-core:analyzeRecordings --args="0.1.0 analysis-core/src/test/resources/recordings analysis-core/src/test/resources/recordings/side_correct.csv.gz"
+./gradlew :analysis-core:analyzeRecordings --args="0.2.0 analysis-core/src/test/resources/recordings analysis-core/src/test/resources/recordings/side_correct.csv.gz"
 ```
 
 ## Converting one video
@@ -50,7 +50,7 @@ cd android
 ```sh
 tools/video_recordings/.venv/Scripts/python tools/video_recordings/video_to_recording.py VIDEO.mp4 \
     --exercise LAT_PULLDOWN --camera-position side --output build/side_correct.csv
-cd android && ./gradlew :analysis-core:analyzeRecordings --args="0.1.0 ../build ../build/side_correct.csv"
+cd android && ./gradlew :analysis-core:analyzeRecordings --args="0.2.0 ../build ../build/side_correct.csv"
 ```
 
 ## Phone against desktop (SCRUM-59)

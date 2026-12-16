@@ -17,6 +17,11 @@ import kotlinx.serialization.json.longOrNull
  * visibility is at least [minVisibility], and framing is valid once every required body point has
  * been seen for [minValidFramingMs] without interruption. Landmark coordinates are smoothed
  * with the 1€ filter's [filter] parameters.
+ *
+ * The repetition's phases (DE-01) are set by joint angles of the primary angle, in degrees, 180°
+ * with the limb straight: the start position is [startBand], the turnaround is at or past [limit],
+ * and an angle must cross a threshold by [hysteresis] to leave the band or the turnaround. A
+ * framing loss of up to [maxLostFramingMs] keeps the repetition in progress.
  */
 data class ExerciseConfig(
     val version: String,
@@ -25,7 +30,26 @@ data class ExerciseConfig(
     val minVisibility: Float,
     val minValidFramingMs: Long,
     val filter: OneEuroParameters,
-)
+    val startBand: AngleBand,
+    val limit: Double,
+    val hysteresis: Double,
+    val maxLostFramingMs: Long,
+) {
+    /** Which way the primary angle moves away from the start: towards the limit. */
+    val direction: MovementDirection
+        get() = if (limit > startBand.max) MovementDirection.INCREASING else MovementDirection.DECREASING
+}
+
+/** A range of joint angles, in degrees, both ends included. */
+data class AngleBand(val min: Double, val max: Double) {
+    operator fun contains(angle: Double): Boolean = angle in min..max
+}
+
+/**
+ * Which way an exercise's primary angle moves from the start position to the turnaround: the
+ * leg extension's knee opens, the leg press's knee and the lat pulldown's elbow close.
+ */
+enum class MovementDirection { INCREASING, DECREASING }
 
 /** One rules file: its version and the configuration of every exercise. */
 class Rules(val version: String, private val exercises: Map<Exercise, ExerciseConfig>) {
@@ -36,12 +60,16 @@ class Rules(val version: String, private val exercises: Map<Exercise, ExerciseCo
 class InvalidRulesException(message: String) : Exception(message)
 
 /**
- * Reads and validates a rules file (Diseño §8.5, format of version 0.1.0).
+ * Reads and validates a rules file (Diseño §8.5, format of version 0.2.0; ADR-0006 keeps a single
+ * format).
  *
  * Every field is required and none may be `null`, since every version has concrete values
  * (ADR-0006). Each exercise must appear exactly once, and unknown exercises or body points are
- * rejected. Fields the format does not define are ignored. An invalid file is refused, never
- * replaced by other values.
+ * rejected. Every angle is a joint angle from 0° to 180°; the limit must lie outside the start
+ * band, which gives the movement its direction. Each exercise lists its posture rules, and until
+ * this version can apply one the list must be empty: a rule would otherwise be read and silently
+ * not measured. Fields the format does not define are ignored, among them the `feedback` block,
+ * which ADR-0006 leaves to Dart. An invalid file is refused, never replaced by other values.
  */
 object RulesLoader {
 
@@ -80,6 +108,15 @@ object RulesLoader {
                 BodyPoint.fromCode(name) ?: throw InvalidRulesException("Unknown body point $name in $code")
             }
             if (points.isEmpty()) throw InvalidRulesException("$code requires no body points")
+            val band = entry.obj("start_band").let { AngleBand(min = it.angle("min"), max = it.angle("max")) }
+            if (band.min > band.max) throw InvalidRulesException("The start band of $code has its minimum above its maximum")
+            val limit = entry.angle("limit")
+            if (limit in band) throw InvalidRulesException("The limit of $code lies inside its start band")
+            val hysteresis = entry.number("hysteresis")
+            if (hysteresis <= 0) throw InvalidRulesException("The hysteresis of $code must be positive")
+            val maxLostFramingMs = entry.integer("max_lost_framing_ms")
+            if (maxLostFramingMs < 0) throw InvalidRulesException("max_lost_framing_ms of $code must not be negative")
+            if (entry.array("rules").isNotEmpty()) throw InvalidRulesException("$code has posture rules this version cannot apply")
             exercises[exercise] = ExerciseConfig(
                 version = version,
                 exercise = exercise,
@@ -87,6 +124,10 @@ object RulesLoader {
                 minVisibility = minVisibility.toFloat(),
                 minValidFramingMs = minValidFramingMs,
                 filter = filter,
+                startBand = band,
+                limit = limit,
+                hysteresis = hysteresis,
+                maxLostFramingMs = maxLostFramingMs,
             )
         }
         val absent = Exercise.entries - exercises.keys
@@ -105,6 +146,10 @@ object RulesLoader {
     private fun JsonObject.number(name: String): Double =
         (field(name) as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull
             ?: throw InvalidRulesException("Field $name must be a number")
+
+    /** A joint angle, in degrees. */
+    private fun JsonObject.angle(name: String): Double =
+        number(name).also { if (it !in 0.0..180.0) throw InvalidRulesException("Field $name must be a joint angle from 0 to 180") }
 
     private fun JsonObject.integer(name: String): Long =
         (field(name) as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull

@@ -12,7 +12,7 @@ package io.github.danyelalgo.gymassistant.analysis
 fun LandmarkRecording.analyzedWith(config: ExerciseConfig): LandmarkRecording {
     require(config.exercise == header.exercise) { "The recording is of ${header.exercise}, not ${config.exercise}" }
     val analyzer = PoseAnalyzer(config).apply { startSet() }
-    val results = frames.map { frame -> analyzer.analyze(frame.pose(header)) }
+    val results = frames.map { frame -> analyzer.analyze(frame.pose(header), frame.timestampMs) }
     return LandmarkRecording(
         header = header.copy(measuredSide = results.firstNotNullOfOrNull { it.measuredSide }, rulesVersion = config.version),
         frames = frames.zip(results) { frame, result ->
