@@ -9,6 +9,9 @@ environment:
   sdk: ^3.13.5
 
 dependencies:
+  # The phone's database (Diseño §8.2).
+  drift: ^2.36.0
+  drift_flutter: ^0.3.1
   flutter:
     sdk: flutter
   flutter_localizations:
@@ -18,11 +21,16 @@ dependencies:
   go_router: ^18.1.4
   intl: any
   permission_handler: 12.0.1
+  # Only to move F1's options into the preference table.
   shared_preferences: ^2.5.6
+  uuid: ^4.7.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  build_runner: ^2.17.2
+  # Generates lib/storage/local_database.g.dart: run `dart run build_runner build`.
+  drift_dev: ^2.36.0
   flutter_lints: ^6.0.0
   shared_preferences_platform_interface: ^2.4.2
 

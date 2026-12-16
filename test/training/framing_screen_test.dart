@@ -241,7 +241,7 @@ void main() {
 
   testWidgets('the research build shows the fps and the median latency up to Flutter', (tester) async {
     final bridge = FakeAnalysisBridge();
-    await pumpApp(tester, bridge: bridge, researchBuild: true, nowMs: 50012);
+    await pumpApp(tester, bridge: bridge, researchBuild: true, clock: FakeClock(50012));
     await openFraming(tester);
 
     bridge.emit(const PerformanceEvent(emittedAtMs: 50000, fps: 23.5, captureToAnalysisMs: 80));
@@ -253,7 +253,7 @@ void main() {
 
   testWidgets('the Play build has no debug panel', (tester) async {
     final bridge = FakeAnalysisBridge();
-    await pumpApp(tester, bridge: bridge, nowMs: 50012);
+    await pumpApp(tester, bridge: bridge, clock: FakeClock(50012));
     await openFraming(tester);
 
     bridge.emit(const PerformanceEvent(emittedAtMs: 50000, fps: 23.5, captureToAnalysisMs: 80));

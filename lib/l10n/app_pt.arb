@@ -66,5 +66,20 @@
   "researchDeleteBody": "{count, plural, =1{1 gravação será apagada deste telefone.} other{{count} gravações serão apagadas deste telefone.}} Apague-as somente se já estiverem no seu armazenamento criptografado.",
   "researchDeleteConfirm": "Apagar",
   "researchDeleteKeep": "Manter",
-  "researchExportFailed": "Não foi possível exportar as gravações."
+  "researchExportFailed": "Não foi possível exportar as gravações.",
+  "setEndTitle": "Série concluída",
+  "setEndRepetitions": "{count, plural, =1{1 repetição} other{{count} repetições}}",
+  "setEndWeight": "Peso usado (kg)",
+  "setEndWeightRequired": "Informe o peso",
+  "setEndRir": "Repetições em reserva (RIR)",
+  "setEndRirRequired": "Escolha o RIR",
+  "setEndDiscomfort": "Desconforto (0 a 10), opcional",
+  "setEndSave": "Salvar",
+  "discardSetTitle": "Descartar a série?",
+  "discardSetBody": "As repetições desta série serão apagadas.",
+  "discardSetKeepTraining": "Continuar treinando",
+  "discardSetConfirm": "Descartar",
+  "interruptedSetTitle": "Série interrompida",
+  "interruptedSetBody": "O app fechou durante uma série de {exercise}. {count, plural, =1{1 repetição ficou salva.} other{{count} repetições ficaram salvas.}} Você pode encerrá-la com o que foi registrado ou descartá-la.",
+  "interruptedSetClose": "Encerrar a série"
 }

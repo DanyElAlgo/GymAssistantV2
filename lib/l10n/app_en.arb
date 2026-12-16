@@ -66,5 +66,20 @@
   "researchDeleteBody": "{count, plural, =1{1 recording will be deleted from this phone.} other{{count} recordings will be deleted from this phone.}} Delete them only if they are already in your encrypted storage.",
   "researchDeleteConfirm": "Delete",
   "researchDeleteKeep": "Keep",
-  "researchExportFailed": "The recordings could not be exported."
+  "researchExportFailed": "The recordings could not be exported.",
+  "setEndTitle": "Set finished",
+  "setEndRepetitions": "{count, plural, =1{1 repetition} other{{count} repetitions}}",
+  "setEndWeight": "Weight used (kg)",
+  "setEndWeightRequired": "Enter the weight",
+  "setEndRir": "Repetitions in reserve (RIR)",
+  "setEndRirRequired": "Choose the RIR",
+  "setEndDiscomfort": "Discomfort (0 to 10), optional",
+  "setEndSave": "Save",
+  "discardSetTitle": "Discard the set?",
+  "discardSetBody": "This set's repetitions will be deleted.",
+  "discardSetKeepTraining": "Keep training",
+  "discardSetConfirm": "Discard",
+  "interruptedSetTitle": "Interrupted set",
+  "interruptedSetBody": "The app closed during a {exercise} set. {count, plural, =1{1 repetition was saved.} other{{count} repetitions were saved.}} You can close it with what was recorded or discard it.",
+  "interruptedSetClose": "Close the set"
 }

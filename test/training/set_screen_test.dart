@@ -11,23 +11,9 @@ import '../support/fakes.dart';
 import '../support/test_app.dart';
 import '../support/training.dart';
 
-final finishButton = find.widgetWithText(FilledButton, 'Terminar');
-
 final repetitionCount = find.byKey(const Key('repetition-count'));
 
 String shownCount(WidgetTester tester) => tester.widget<Text>(repetitionCount).data!;
-
-RepetitionEvent repetition(int number) =>
-    RepetitionEvent(emittedAtMs: 0, number: number, durationMs: 2000, isCorrect: true, errors: const [], minAngle: 60, maxAngle: 126);
-
-/// Opens P08 for the lat pulldown, waits for valid framing and starts the set (P09).
-Future<void> openSet(WidgetTester tester, FakeAnalysisBridge bridge) async {
-  await openFraming(tester);
-  bridge.emit(framing(isValid: true, side: Side.left));
-  await tester.pumpAndSettle();
-  await tester.tap(startButton);
-  await tester.pumpAndSettle();
-}
 
 void main() {
   testWidgets('starting the set opens P09 with the camera and a finish button, and starts the set with the active rules',
@@ -55,7 +41,8 @@ void main() {
     expect(bridge.checkFramingCalls, hasLength(1));
   });
 
-  testWidgets('Terminar stops the set, releases the camera and goes back to the exercise list', (tester) async {
+  testWidgets('Terminar before any repetition stops the set, releases the camera and goes back to the exercise list',
+      (tester) async {
     final bridge = FakeAnalysisBridge();
     await pumpApp(tester, bridge: bridge);
     await openSet(tester, bridge);
@@ -69,17 +56,78 @@ void main() {
     expect(find.text('Elige un ejercicio'), findsOneWidget);
   });
 
-  testWidgets('Android back also ends the set and goes back to the exercise list', (tester) async {
+  testWidgets('Android back asks whether to discard the set, and Seguir entrenando keeps it running', (tester) async {
     final bridge = FakeAnalysisBridge();
-    await pumpApp(tester, bridge: bridge);
+    final database = memoryDatabase();
+    await pumpApp(tester, bridge: bridge, database: database);
     await openSet(tester, bridge);
+    bridge.emit(repetition(1));
+    await tester.pumpAndSettle();
 
     await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('¿Descartar la serie?'), findsOneWidget);
+    expect(bridge.stopSetCalls, 0);
+
+    await tester.tap(find.text('Seguir entrenando'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('¿Descartar la serie?'), findsNothing);
+    expect(cameraView, findsOneWidget);
+    expect(bridge.stopSetCalls, 0);
+    bridge.emit(repetition(2));
+    await tester.pumpAndSettle();
+    expect(shownCount(tester), '2');
+    expect(await storedRows(database, 'repetition'), hasLength(2));
+  });
+
+  testWidgets('Descartar stops the set, deletes it with its repetitions and goes back to the exercise list',
+      (tester) async {
+    final bridge = FakeAnalysisBridge();
+    final database = memoryDatabase();
+    await pumpApp(tester, bridge: bridge, database: database);
+    await openSet(tester, bridge);
+    bridge.emit(repetition(1));
+    bridge.emit(repetition(2));
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Descartar'));
     await tester.pumpAndSettle();
 
     expect(bridge.stopSetCalls, 1);
     expect(bridge.releaseCameraCalls, 1);
     expect(find.text('Elige un ejercicio'), findsOneWidget);
+    expect(await storedRows(database, 'repetition'), isEmpty);
+    expect(await storedRows(database, 'exercise_set'), isEmpty);
+    expect(await storedRows(database, 'workout_session'), isEmpty);
+  });
+
+  testWidgets('discarding a later set keeps the workout session and its earlier sets', (tester) async {
+    final bridge = FakeAnalysisBridge();
+    final database = memoryDatabase();
+    await pumpApp(tester, bridge: bridge, database: database);
+    await openSet(tester, bridge);
+    bridge.emit(repetition(1));
+    await tester.pumpAndSettle();
+    await tester.tap(finishButton);
+    await tester.pumpAndSettle();
+    await saveSetEnd(tester);
+    final first = (await storedRows(database, 'exercise_set')).single;
+
+    await openSet(tester, bridge);
+    bridge.emit(repetition(1));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Descartar'));
+    await tester.pumpAndSettle();
+
+    expect(await storedRows(database, 'exercise_set'), [first]);
+    expect(await storedRows(database, 'repetition'), hasLength(1));
+    expect((await storedRows(database, 'workout_session')).single['id'], first['session_id']);
   });
 
   testWidgets('P09 warns when framing is lost during the set, and the warning goes once it is back', (tester) async {
@@ -166,6 +214,24 @@ void main() {
       expect(find.text(text), findsOneWidget, reason: phase.code);
     }
   });
+
+  for (final (locale, exercise, openCamera, start, title, keep, discard) in [
+    (const Locale('en'), 'Lat pulldown', 'Ready, open camera', 'Start', 'Discard the set?', 'Keep training', 'Discard'),
+    (const Locale('pt'), 'Puxada frontal', 'Pronto, abrir câmera', 'Começar', 'Descartar a série?', 'Continuar treinando', 'Descartar'),
+  ]) {
+    testWidgets('the discard dialog is translated (${locale.languageCode})', (tester) async {
+      final bridge = FakeAnalysisBridge();
+      await pumpApp(tester, bridge: bridge, locale: locale);
+      await openSet(tester, bridge, exercise: exercise, openCamera: openCamera, start: start);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(keep), findsOneWidget);
+      expect(find.text(discard), findsOneWidget);
+    });
+  }
 
   for (final (locale, exercise, openCamera, start, label, phase) in [
     (const Locale('en'), 'Lat pulldown', 'Ready, open camera', 'Start', 'Repetitions', 'Turnaround'),

@@ -12,6 +12,7 @@ import '../analysis/rules_version.dart';
 import '../l10n/app_localizations.dart';
 import '../research/research_build.dart';
 import '../routing/app_router.dart';
+import '../workout/workout_service.dart';
 import 'body_presentation.dart';
 import 'exercise.dart';
 import 'exercise_presentation.dart';
@@ -127,8 +128,7 @@ class _FramingScreenState extends ConsumerState<FramingScreen> with WidgetsBindi
     if (_startingSet) return;
     _startingSet = true;
     try {
-      // F1 has no silent mode yet (HU-20 arrives in F2).
-      await _bridge.startSet(exercise: widget.exercise, silentMode: false, rulesVersion: activeRulesVersion);
+      await ref.read(workoutServiceProvider).startSet(widget.exercise);
     } on AnalysisException {
       if (mounted) setState(() => _stage = _Stage.analysisUnavailable);
       return;

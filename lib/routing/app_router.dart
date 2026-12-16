@@ -8,6 +8,7 @@ import '../training/camera_guide_screen.dart';
 import '../training/choose_exercise_screen.dart';
 import '../training/exercise.dart';
 import '../training/framing_screen.dart';
+import '../training/set_end_screen.dart';
 import '../training/set_screen.dart';
 
 /// Route paths, kept in one place so screens never spell them out.
@@ -23,6 +24,9 @@ abstract final class AppRoutes {
 
   /// P09 for [exercise].
   static String set(Exercise exercise) => '$train/${exercise.code}/set';
+
+  /// P10 for the ended set [setId].
+  static String setEnd(String setId) => '$train/sets/$setId/end';
 
   /// The research settings, in the research build only (ADR-0013).
   static const researchSettings = '$train/research';
@@ -75,6 +79,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                     redirect: (context, state) =>
                         _exerciseFromPath(state) == null ? AppRoutes.train : null,
                     builder: (context, state) => SetScreen(exercise: _exerciseFromPath(state)!),
+                  ),
+                  GoRoute(
+                    path: 'sets/:setId/end',
+                    parentNavigatorKey: rootNavigatorKey,
+                    builder: (context, state) => SetEndScreen(setId: state.pathParameters['setId']!),
                   ),
                 ],
               ),

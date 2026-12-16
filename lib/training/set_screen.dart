@@ -11,6 +11,7 @@ import '../analysis/repetition.dart';
 import '../l10n/app_localizations.dart';
 import '../research/research_build.dart';
 import '../routing/app_router.dart';
+import '../workout/workout_service.dart';
 import 'body_presentation.dart';
 import 'exercise.dart';
 import 'exercise_presentation.dart';
@@ -21,8 +22,8 @@ import 'portrait_lock.dart';
 /// this screen takes it over, so the measured side chosen there stays fixed (ADR-0012); the
 /// screen warns when framing is lost.
 ///
-/// Finishing, or going back, stops the set and returns to P06 until P10 and the discard dialog
-/// arrive in F2. The camera is released when the screen closes.
+/// Finishing stops the set and opens P10, or goes back to P06 when the set has no repetitions.
+/// Going back asks «¿Descartar la serie?» first. The camera is released when the screen closes.
 class SetScreen extends ConsumerStatefulWidget {
   const SetScreen({super.key, required this.exercise});
 
@@ -84,14 +85,23 @@ class _SetScreenState extends ConsumerState<SetScreen> {
     }
   }
 
+  /// Ends the set and opens P10 to close it, or goes back to P06 when the set had no
+  /// repetitions and was discarded.
   Future<void> _finish() async {
     if (_finishing) return;
     _finishing = true;
-    try {
-      await _bridge.stopSet();
-    } on AnalysisException {
-      // The native side already has no set running: nothing is lost by leaving.
-    }
+    final setId = await ref.read(workoutServiceProvider).stopSet();
+    if (mounted) context.go(setId == null ? AppRoutes.train : AppRoutes.setEnd(setId));
+  }
+
+  /// Back asks before discarding the set (Diseño §10.3); discarding deletes it with its
+  /// repetitions and goes back to P06.
+  Future<void> _confirmDiscard() async {
+    if (_finishing) return;
+    final discard = await showDialog<bool>(context: context, builder: (context) => const _DiscardDialog());
+    if (discard != true || !mounted || _finishing) return;
+    _finishing = true;
+    await ref.read(workoutServiceProvider).discardSet();
     if (mounted) context.go(AppRoutes.train);
   }
 
@@ -102,7 +112,7 @@ class _SetScreenState extends ConsumerState<SetScreen> {
       child: PopScope(
         canPop: false,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _finish();
+          if (!didPop) _confirmDiscard();
         },
         child: Scaffold(
           appBar: AppBar(title: Text(widget.exercise.localizedName(l10n))),
@@ -134,6 +144,24 @@ class _SetScreenState extends ConsumerState<SetScreen> {
           },
         ),
       ),
+    );
+  }
+}
+
+/// «¿Descartar la serie?»: pops true to discard, false or nothing to keep training.
+class _DiscardDialog extends StatelessWidget {
+  const _DiscardDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.discardSetTitle),
+      content: Text(l10n.discardSetBody),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.discardSetKeepTraining)),
+        TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.discardSetConfirm)),
+      ],
     );
   }
 }

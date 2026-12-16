@@ -25,3 +25,11 @@ cd android && ./gradlew :analysis-core:test   # JUnit, JDK 17
 ```
 
 `android/analysis-core` is a pure Kotlin/JVM module with the analysis domain (ADR-0010), so its tests run on the desktop without a phone. GitHub Actions runs all three on every pull request and every push to `main`.
+
+## Local database
+
+The phone's SQLite database is defined with Drift in `lib/storage/local_database.dart`. Its generated code, `local_database.g.dart`, is committed; after changing a table, regenerate it:
+
+```sh
+dart run build_runner build
+```
