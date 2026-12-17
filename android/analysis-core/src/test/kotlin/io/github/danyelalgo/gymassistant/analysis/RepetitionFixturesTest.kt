@@ -19,7 +19,7 @@ class RepetitionFixturesTest {
             dynamicTest(entry.file) {
                 val recording = entry.read()
                 val header = recording.header
-                val analyzer = PoseAnalyzer(shippedRules(header.rulesVersion!!).forExercise(header.exercise)).apply { startSet() }
+                val analyzer = PoseAnalyzer(shippedRules(header.rulesVersion!!).forExercise(header.setExercise())).apply { startSet() }
 
                 val counted = recording.frames.mapNotNull { frame -> analyzer.analyze(frame.pose(header), frame.timestampMs).repetition }
 
@@ -37,7 +37,7 @@ class RepetitionFixturesTest {
             dynamicTest(entry.file) {
                 val recording = entry.read()
                 val header = recording.header
-                val analyzer = PoseAnalyzer(shippedRules(header.rulesVersion!!).forExercise(header.exercise)).apply { startSet() }
+                val analyzer = PoseAnalyzer(shippedRules(header.rulesVersion!!).forExercise(header.setExercise())).apply { startSet() }
 
                 val counted = recording.frames.mapNotNull { frame -> analyzer.analyze(frame.pose(header), frame.timestampMs).repetition }
 
@@ -59,7 +59,7 @@ class RepetitionFixturesTest {
             dynamicTest(entry.file) {
                 val recording = entry.read()
                 fun repetitionsWith(version: String): List<Repetition> {
-                    val analyzer = PoseAnalyzer(shippedRules(version).forExercise(recording.header.exercise)).apply { startSet() }
+                    val analyzer = PoseAnalyzer(shippedRules(version).forExercise(recording.header.setExercise())).apply { startSet() }
                     return recording.frames.mapNotNull { frame -> analyzer.analyze(frame.pose(recording.header), frame.timestampMs).repetition }
                 }
 

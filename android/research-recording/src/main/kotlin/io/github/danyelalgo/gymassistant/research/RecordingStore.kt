@@ -38,7 +38,7 @@ class RecordingStore(
      */
     fun start(header: RecordingHeader, startedAt: LocalDateTime): SetRecording {
         require(ParticipantCode.isValid(header.participantCode)) { "Invalid participant code ${header.participantCode}" }
-        val name = "${startedAt.format(FILE_TIME)}_${header.participantCode}_${header.exercise.code}$EXTENSION"
+        val name = "${startedAt.format(FILE_TIME)}_${header.participantCode}_${header.setExercise().code}$EXTENSION"
         return SetRecording(File(directory, name), header, writes, onFailure)
     }
 

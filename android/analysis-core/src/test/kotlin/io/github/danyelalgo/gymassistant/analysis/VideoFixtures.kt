@@ -46,6 +46,10 @@ internal val videoFixtures: List<VideoFixture> by lazy {
 internal fun readRecording(path: String): LandmarkRecording =
     GZIPInputStream(fixtureResource(path)).reader(Charsets.UTF_8).use(LandmarkRecordingFormat::read)
 
+/** The text of the gzipped recording at recordings/[path], as committed. */
+internal fun fixtureText(path: String): String =
+    GZIPInputStream(fixtureResource(path)).reader(Charsets.UTF_8).use { it.readText() }
+
 /** The shipped rules file of [version], from the repository's assets/rules. */
 internal fun shippedRules(version: String): Rules =
     RulesLoader.parse(File(System.getProperty("rulesDir"), "rules_v$version.json").readText(), expectedVersion = version)

@@ -61,7 +61,7 @@ class PhoneVsDesktopRecordingTest {
         val desktop = reference(variant)
         check(desktop.header.modelVariant == variant) { "The reference for $variant was made with ${desktop.header.modelVariant}" }
         val rulesVersion = requireNotNull(desktop.header.rulesVersion) { "The reference for $variant was not analysed" }
-        val config = shippedRules(rulesVersion).forExercise(desktop.header.exercise)
+        val config = shippedRules(rulesVersion).forExercise(desktop.header.setExercise())
         val (phone, delegate) = phoneRecording(video, desktop, variant)
 
         val report = PoseComparison.compare(desktop, phone, config)
