@@ -63,7 +63,8 @@ class _SetScreenState extends ConsumerState<SetScreen> {
           setState(() => _phase = phase);
         case RepetitionEvent(:final number):
           setState(() => _repetitions = number);
-        case PerformanceEvent():
+        // Live alerts arrive with SCRUM-72; the errors are saved from the `repetition` events.
+        case ErrorEvent() || PerformanceEvent():
           break;
       }
     });

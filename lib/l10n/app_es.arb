@@ -318,6 +318,53 @@
       }
     }
   },
+  "setEndCorrect": "{share} correctas",
+  "@setEndCorrect": {
+    "description": "P10 set summary: the share of repetitions without detected errors (HU-17).",
+    "placeholders": {
+      "share": {
+        "type": "double",
+        "format": "percentPattern"
+      }
+    }
+  },
+  "setEndMostFrequentError": "Error más frecuente: {error}",
+  "@setEndMostFrequentError": {
+    "description": "P10 set summary: the set's most frequent posture error, named in lowercase (HU-17).",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "errorLpKneeLockout": "bloqueo de rodilla",
+  "@errorLpKneeLockout": {
+    "description": "Name of the posture error LP_KNEE_LOCKOUT (Marco Teórico §2.5), in lowercase to read inside a sentence."
+  },
+  "errorLpKneeValgus": "colapso en valgo",
+  "@errorLpKneeValgus": {
+    "description": "Name of the posture error LP_KNEE_VALGUS (Marco Teórico §2.5), in lowercase to read inside a sentence."
+  },
+  "errorLpFootRotation": "rotación del pie",
+  "@errorLpFootRotation": {
+    "description": "Name of the posture error LP_FOOT_ROTATION (Marco Teórico §2.5), in lowercase to read inside a sentence."
+  },
+  "errorLpdBehindNeck": "barra tras la nuca",
+  "@errorLpdBehindNeck": {
+    "description": "Name of the posture error LPD_BEHIND_NECK (Marco Teórico §2.5), in lowercase to read inside a sentence."
+  },
+  "errorLpdTorsoSwing": "balanceo del tronco",
+  "@errorLpdTorsoSwing": {
+    "description": "Name of the posture error LPD_TORSO_SWING (Marco Teórico §2.5), in lowercase to read inside a sentence."
+  },
+  "errorLeEndRangeMomentum": "impulso en el tramo final",
+  "@errorLeEndRangeMomentum": {
+    "description": "Name of the posture error LE_END_RANGE_MOMENTUM (Marco Teórico §2.5), in lowercase to read inside a sentence."
+  },
+  "errorLeHipLift": "elevación de cadera",
+  "@errorLeHipLift": {
+    "description": "Name of the posture error LE_HIP_LIFT (Marco Teórico §2.5), in lowercase to read inside a sentence."
+  },
   "setEndWeight": "Peso usado (kg)",
   "@setEndWeight": {
     "description": "P10, label of the weight field, in kilograms with one decimal (HU-18)."

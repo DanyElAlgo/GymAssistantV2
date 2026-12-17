@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:gymassistant/analysis/repetition.dart';
+
 import '../support/fakes.dart';
 import '../support/test_app.dart';
 import '../support/training.dart';
@@ -10,7 +12,10 @@ import '../support/training.dart';
 Future<void> finishSetWith(WidgetTester tester, FakeAnalysisBridge bridge, int repetitions, {int incorrect = 0}) async {
   await openSet(tester, bridge);
   for (var number = 1; number <= repetitions; number++) {
-    bridge.emit(repetition(number, isCorrect: number <= repetitions - incorrect));
+    bridge.emit(repetition(
+      number,
+      errors: number <= repetitions - incorrect ? const [] : const [DetectedError(ErrorCode.lpdTorsoSwing, offsetMs: 1500)],
+    ));
   }
   await tester.pumpAndSettle();
   await tester.tap(finishButton);
@@ -45,6 +50,38 @@ void main() {
     final set = (await storedRows(database, 'exercise_set')).single;
     expect(set['status'], 'in_progress');
     expect(set['ended_at'], startMs + 30000);
+  });
+
+  testWidgets('P10 shows the correct percentage and the most frequent error, a tie going to the higher priority',
+      (tester) async {
+    final bridge = FakeAnalysisBridge();
+    await pumpApp(tester, bridge: bridge);
+    await openSet(tester, bridge);
+    const swing = DetectedError(ErrorCode.lpdTorsoSwing, offsetMs: 2000);
+    const behindNeck = DetectedError(ErrorCode.lpdBehindNeck, offsetMs: 900);
+
+    bridge.emit(repetition(1));
+    bridge.emit(repetition(2, errors: const [swing]));
+    bridge.emit(repetition(3, errors: const [swing, behindNeck]));
+    bridge.emit(repetition(4, errors: const [behindNeck]));
+    await tester.pumpAndSettle();
+    await tester.tap(finishButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('4 repeticiones'), findsOneWidget);
+    expect(find.text('25\u00a0% correctas'), findsOneWidget);
+    // Two each: the bar behind the neck has priority 1, the torso swing 2.
+    expect(find.text('Error más frecuente: barra tras la nuca'), findsOneWidget);
+  });
+
+  testWidgets('a set without errors is all correct on P10, with no most frequent error', (tester) async {
+    final bridge = FakeAnalysisBridge();
+    await pumpApp(tester, bridge: bridge);
+
+    await finishSetWith(tester, bridge, 3);
+
+    expect(find.text('100\u00a0% correctas'), findsOneWidget);
+    expect(find.textContaining('Error más frecuente'), findsNothing);
   });
 
   testWidgets('a set without repetitions is discarded without P10, with the workout session it started',
@@ -192,7 +229,7 @@ void main() {
       'Ready, open camera',
       'Start',
       'Finish',
-      ['Set finished', '2 repetitions', 'Weight used (kg)', 'Repetitions in reserve (RIR)', 'Discomfort (0 to 10), optional', 'Save'],
+      ['Set finished', '2 repetitions', 'Weight used (kg)', 'Repetitions in reserve (RIR)', 'Discomfort (0 to 10), optional', 'Save', '100% correct'],
     ),
     (
       const Locale('pt'),
@@ -200,7 +237,7 @@ void main() {
       'Pronto, abrir câmera',
       'Começar',
       'Terminar',
-      ['Série concluída', '2 repetições', 'Peso usado (kg)', 'Repetições em reserva (RIR)', 'Desconforto (0 a 10), opcional', 'Salvar'],
+      ['Série concluída', '2 repetições', 'Peso usado (kg)', 'Repetições em reserva (RIR)', 'Desconforto (0 a 10), opcional', 'Salvar', '100% corretas'],
     ),
   ]) {
     testWidgets('P10 is translated (${locale.languageCode})', (tester) async {

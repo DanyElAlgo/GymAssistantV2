@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymassistant/analysis/analysis_bridge.dart';
+import 'package:gymassistant/analysis/repetition.dart';
 import 'package:gymassistant/analysis/rules_version.dart';
 
 import '../support/fakes.dart';
@@ -105,5 +106,29 @@ void main() {
     final set = (await storedRows(database, 'exercise_set')).single;
     expect(set['ended_at'], startMs + 7000);
     expect(set['status'], 'in_progress');
+  });
+
+  testWidgets('each detected error of a repetition is saved with it, at its offset within the repetition',
+      (tester) async {
+    final bridge = FakeAnalysisBridge();
+    final database = memoryDatabase();
+    await pumpApp(tester, bridge: bridge, database: database);
+    await openSet(tester, bridge);
+
+    bridge.emit(repetition(1));
+    bridge.emit(repetition(2, errors: const [
+      DetectedError(ErrorCode.lpdBehindNeck, offsetMs: 900),
+      DetectedError(ErrorCode.lpdTorsoSwing, offsetMs: 2300),
+    ]));
+    await tester.pumpAndSettle();
+
+    final repetitions = await storedRows(database, 'repetition');
+    final errors = await storedRows(database, 'detected_error');
+    expect(errors, [
+      {'id': isUuidV4, 'repetition_id': repetitions[1]['id'], 'error_code': 'LPD_BEHIND_NECK', 'offset_ms': 900},
+      {'id': isUuidV4, 'repetition_id': repetitions[1]['id'], 'error_code': 'LPD_TORSO_SWING', 'offset_ms': 2300},
+    ]);
+    expect(errors[0]['id'], isNot(errors[1]['id']));
+    expect(repetitions.map((repetition) => repetition['is_correct']), [1, 0]);
   });
 }

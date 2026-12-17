@@ -86,11 +86,20 @@ class ChannelAnalysisBridge implements AnalysisBridge {
           number: map['number']! as int,
           durationMs: map['duration_ms']! as int,
           isCorrect: map['is_correct']! as bool,
-          // An error this version doesn't know is left out.
-          errors: (map['errors']! as List<Object?>).map((code) => ErrorCode.fromCode(code! as String)).nonNulls.toList(),
+          errors: _detectedErrors(map['errors']! as List<Object?>, map['error_offsets_ms']! as List<Object?>),
           minAngle: (map['min_angle']! as num).toDouble(),
           maxAngle: (map['max_angle']! as num).toDouble(),
         ),
+      'error' => switch (ErrorCode.fromCode(map['error_code'] as String?)) {
+          final errorCode? => ErrorEvent(
+              emittedAtMs: emittedAtMs,
+              errorCode: errorCode,
+              priority: map['priority']! as int,
+              capturedAtMs: map['captured_at_ms']! as int,
+            ),
+          // An error this version doesn't know is left out.
+          null => null,
+        },
       'performance' => PerformanceEvent(
           emittedAtMs: emittedAtMs,
           fps: (map['fps']! as num).toDouble(),
@@ -99,4 +108,12 @@ class ChannelAnalysisBridge implements AnalysisBridge {
       _ => null,
     };
   }
+
+  /// A repetition's errors, from its codes and their offsets, one per code. An error this
+  /// version doesn't know is left out, with its offset.
+  static List<DetectedError> _detectedErrors(List<Object?> codes, List<Object?> offsetsMs) => [
+        for (final (index, code) in codes.indexed)
+          if (ErrorCode.fromCode(code! as String) case final errorCode?)
+            DetectedError(errorCode, offsetMs: offsetsMs[index]! as int),
+      ];
 }

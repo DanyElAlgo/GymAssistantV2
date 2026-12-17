@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymassistant/analysis/analysis_event.dart';
 import 'package:gymassistant/analysis/body.dart';
+import 'package:gymassistant/analysis/repetition.dart';
 
 import 'fakes.dart';
 
@@ -54,13 +55,21 @@ Future<void> openSet(
 /// P09's button that ends the set.
 final finishButton = find.widgetWithText(FilledButton, 'Terminar');
 
-RepetitionEvent repetition(int number, {bool isCorrect = true, int durationMs = 2000, double minAngle = 60, double maxAngle = 126}) =>
+/// Repetition [number]'s event; it is correct unless it has [errors], or [isCorrect] says otherwise.
+RepetitionEvent repetition(
+  int number, {
+  bool? isCorrect,
+  List<DetectedError> errors = const [],
+  int durationMs = 2000,
+  double minAngle = 60,
+  double maxAngle = 126,
+}) =>
     RepetitionEvent(
       emittedAtMs: 0,
       number: number,
       durationMs: durationMs,
-      isCorrect: isCorrect,
-      errors: const [],
+      isCorrect: isCorrect ?? errors.isEmpty,
+      errors: errors,
       minAngle: minAngle,
       maxAngle: maxAngle,
     );

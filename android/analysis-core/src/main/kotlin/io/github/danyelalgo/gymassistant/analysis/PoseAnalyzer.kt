@@ -9,8 +9,9 @@ package io.github.danyelalgo.gymassistant.analysis
  * exercise's primary angle on the measured side from filtered coordinates; null while framing
  * is not valid. During a set, [phase] is the repetition's phase after this frame (DE-01),
  * [phasesEntered] the phases the frame went into, in order (one frame may cross several
- * thresholds, and [phase] is then the last), and [repetition] the repetition it closed, if any.
- * Outside a set, [phase] and [repetition] are null and [phasesEntered] is empty.
+ * thresholds, and [phase] is then the last), [confirmedErrors] the posture errors it confirmed,
+ * in the rules file's order, and [repetition] the repetition it closed, if any. Outside a set,
+ * [phase] and [repetition] are null and [phasesEntered] and [confirmedErrors] are empty.
  */
 data class FrameAnalysis(
     val personDetected: Boolean,
@@ -20,6 +21,7 @@ data class FrameAnalysis(
     val primaryAngle: Double?,
     val phase: Phase? = null,
     val phasesEntered: List<Phase> = emptyList(),
+    val confirmedErrors: List<ConfirmedError> = emptyList(),
     val repetition: Repetition? = null,
 )
 
@@ -39,12 +41,12 @@ data class FrameAnalysis(
  * framing keeps it, and framing is valid again in the first frame where that side sees every
  * required body point. A set started before framing is valid fixes the side its window chooses.
  *
- * The primary angle is measured on coordinates smoothed by one 1€ filter per coordinate
- * ([ExerciseConfig.filter]), in normalised image units; the filters start afresh each time
- * framing becomes valid.
+ * The primary angle and the posture rules are measured in pixels on the measured side's required
+ * body points ([BodySmoother]); the filters start afresh each time framing becomes valid.
  *
  * During a set, the primary angle of each frame drives the repetition state machine
- * ([RepetitionStateMachine], DE-01); frames without valid framing count towards its framing loss.
+ * ([RepetitionStateMachine], DE-01), which also applies the exercise's posture rules; frames
+ * without valid framing count towards its framing loss.
  *
  * Not thread-safe: call it from one thread at a time.
  */
@@ -52,7 +54,7 @@ class PoseAnalyzer(private val config: ExerciseConfig) {
 
     private var window: FramingWindow? = null
     private var measuredSide: Side? = null
-    private var smoother: AngleSmoother? = null
+    private var smoother: BodySmoother? = null
 
     /** The running set's state machine, between [startSet] and [stopSet]. */
     private var repetitions: RepetitionStateMachine? = null
@@ -114,21 +116,28 @@ class PoseAnalyzer(private val config: ExerciseConfig) {
             }
         }
         val side = measuredSide
-        val angle = side?.let { (smoother ?: AngleSmoother(it).also { smoother = it }).angle(pose) }
+        val body = side?.let { (smoother ?: BodySmoother(config, it).also { smoother = it }).body(pose) }
+        val angle = body?.let { config.exercise.primaryAngle.let { (start, vertex, end) -> jointAngle(it[start], it[vertex], it[end]) } }
         return withRepetitions(
             pose.timestampMs,
             FrameAnalysis(personDetected = true, framingValid = side != null, missingPoints = emptyList(), measuredSide = side, primaryAngle = angle),
+            body,
         )
     }
 
     /**
-     * [result] with the set's state machine advanced on it, during a set. A frame without a
-     * timestamp (no person, and none given) leaves the machine as it is.
+     * [result] with the set's state machine advanced on it and on [body], during a set. A frame
+     * without a timestamp (no person, and none given) leaves the machine as it is.
      */
-    private fun withRepetitions(timestampMs: Long?, result: FrameAnalysis): FrameAnalysis {
+    private fun withRepetitions(timestampMs: Long?, result: FrameAnalysis, body: BodyFrame? = null): FrameAnalysis {
         val machine = repetitions ?: return result
-        val advance = timestampMs?.let { machine.advance(it, result.primaryAngle) }
-        return result.copy(phase = machine.phase, phasesEntered = advance?.phasesEntered.orEmpty(), repetition = advance?.repetition)
+        val advance = timestampMs?.let { machine.advance(it, result.primaryAngle, body) }
+        return result.copy(
+            phase = machine.phase,
+            phasesEntered = advance?.phasesEntered.orEmpty(),
+            confirmedErrors = advance?.confirmedErrors.orEmpty(),
+            repetition = advance?.repetition,
+        )
     }
 
     /** Analyses [poses] in order, one result per frame. */
@@ -147,31 +156,6 @@ class PoseAnalyzer(private val config: ExerciseConfig) {
     private fun isSeen(landmark: BodyLandmark): Boolean =
         landmark.visibility >= config.minVisibility && landmark.x in 0f..1f && landmark.y in 0f..1f
 
-    /** The primary angle on [side], from its three landmarks with each coordinate filtered. */
-    private inner class AngleSmoother(side: Side) {
-        private val landmarks = config.exercise.primaryAngle.let { listOf(it.start, it.vertex, it.end) }
-            .map { point -> SmoothedLandmark(point.landmarkIndex(side)) }
-
-        fun angle(pose: Pose): Double {
-            val (start, vertex, end) = landmarks.map { it.at(pose) }
-            return jointAngle(start, vertex, end)
-        }
-    }
-
-    /** One landmark with a 1€ filter on each normalised coordinate. */
-    private inner class SmoothedLandmark(private val index: Int) {
-        private val x = OneEuroFilter(config.filter)
-        private val y = OneEuroFilter(config.filter)
-
-        /** Its filtered position in [pose], in pixels. */
-        fun at(pose: Pose): FramePoint {
-            val landmark = pose.landmarks[index]
-            return FramePoint(
-                x = x.filter(landmark.x.toDouble(), pose.timestampMs) * pose.imageWidth,
-                y = y.filter(landmark.y.toDouble(), pose.timestampMs) * pose.imageHeight,
-            )
-        }
-    }
 
     /**
      * A framing window in progress: the sides that have seen every required body point in all its
@@ -197,5 +181,31 @@ class PoseAnalyzer(private val config: ExerciseConfig) {
 
         // Every remaining side has the same number of frames and body points, so the higher sum is the higher mean.
         fun clearestSide(): Side = Side.entries.filter { it in sides }.maxBy { visibilitySums[it.ordinal] }
+    }
+}
+
+/**
+ * The required body points of [config] on [side], frame after frame: each normalised coordinate
+ * goes through its own 1€ filter ([ExerciseConfig.filter]), then becomes pixels of the frame.
+ * The analysis measures the primary angle and the posture rules on them.
+ */
+internal class BodySmoother(config: ExerciseConfig, side: Side) {
+    private val landmarks = config.requiredPoints.associateWith { point -> SmoothedLandmark(point.landmarkIndex(side), config.filter) }
+
+    fun body(pose: Pose): BodyFrame = BodyFrame(landmarks.mapValues { (_, landmark) -> landmark.at(pose) })
+
+    /** One landmark with a 1€ filter on each normalised coordinate. */
+    private class SmoothedLandmark(private val index: Int, filter: OneEuroParameters) {
+        private val x = OneEuroFilter(filter)
+        private val y = OneEuroFilter(filter)
+
+        /** Its filtered position in [pose], in pixels. */
+        fun at(pose: Pose): FramePoint {
+            val landmark = pose.landmarks[index]
+            return FramePoint(
+                x = x.filter(landmark.x.toDouble(), pose.timestampMs) * pose.imageWidth,
+                y = y.filter(landmark.y.toDouble(), pose.timestampMs) * pose.imageHeight,
+            )
+        }
     }
 }

@@ -1,7 +1,10 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import 'package:uuid/uuid.dart';
+
 import '../analysis/analysis_bridge.dart';
+import '../analysis/repetition.dart' show DetectedError, ErrorCode;
 import '../training/exercise.dart';
 import '../workout/workout.dart';
 import '../workout/workout_repository.dart';
@@ -126,6 +129,8 @@ class LocalDatabase extends _$LocalDatabase implements WorkoutRepository {
   /// The database file on the phone.
   LocalDatabase.onPhone() : super(driftDatabase(name: 'gymassistant'));
 
+  static const _uuid = Uuid();
+
   @override
   int get schemaVersion => 1;
 
@@ -162,6 +167,10 @@ class LocalDatabase extends _$LocalDatabase implements WorkoutRepository {
   @override
   Future<void> saveSession(WorkoutSession session) =>
       into(workoutSessions).insertOnConflictUpdate(session.toInsertable());
+
+  @override
+  Future<WorkoutSession?> sessionById(String id) =>
+      (select(workoutSessions)..where((session) => session.id.equals(id))).getSingleOrNull();
 
   @override
   Future<List<ExerciseSet>> setsOf(String sessionId) => (select(exerciseSets)
@@ -201,8 +210,25 @@ class LocalDatabase extends _$LocalDatabase implements WorkoutRepository {
       .get();
 
   @override
-  Future<void> saveRepetition(Repetition repetition, {required DateTime setEndedAt}) => transaction(() async {
+  Future<List<ErrorCode>> errorsOf(String setId) async {
+    final query = select(detectedErrors).join([innerJoin(repetitions, repetitions.id.equalsExp(detectedErrors.repetitionId))])
+      ..where(repetitions.setId.equals(setId))
+      ..orderBy([OrderingTerm(expression: repetitions.number)]);
+    return [for (final row in await query.get()) ?ErrorCode.fromCode(row.readTable(detectedErrors).errorCode)];
+  }
+
+  @override
+  Future<void> saveRepetition(Repetition repetition, {required List<DetectedError> errors, required DateTime setEndedAt}) =>
+      transaction(() async {
         await into(repetitions).insert(repetition.toInsertable());
+        for (final error in errors) {
+          await into(detectedErrors).insert(DetectedErrorsCompanion.insert(
+            id: _uuid.v4(),
+            repetitionId: repetition.id,
+            errorCode: error.errorCode.code,
+            offsetMs: error.offsetMs,
+          ));
+        }
         await (update(exerciseSets)..where((set) => set.id.equals(repetition.setId)))
             .write(ExerciseSetsCompanion(endedAt: Value(setEndedAt)));
       });

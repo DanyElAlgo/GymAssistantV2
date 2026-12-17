@@ -11,15 +11,18 @@ enum class Phase {
     val code: String get() = name
 }
 
-/** A posture error (Diseño §12.1, `error_code`). [code] is its name on the channel. */
-enum class ErrorCode {
-    LP_KNEE_LOCKOUT,
-    LP_KNEE_VALGUS,
-    LP_FOOT_ROTATION,
-    LPD_BEHIND_NECK,
-    LPD_TORSO_SWING,
-    LE_END_RANGE_MOMENTUM,
-    LE_HIP_LIFT;
+/**
+ * A posture error (Diseño §12.1, `error_code`) of one [exercise]. [code] is its name on the
+ * channel and in the rules file.
+ */
+enum class ErrorCode(val exercise: Exercise) {
+    LP_KNEE_LOCKOUT(Exercise.LEG_PRESS_45),
+    LP_KNEE_VALGUS(Exercise.LEG_PRESS_45),
+    LP_FOOT_ROTATION(Exercise.LEG_PRESS_45),
+    LPD_BEHIND_NECK(Exercise.LAT_PULLDOWN),
+    LPD_TORSO_SWING(Exercise.LAT_PULLDOWN),
+    LE_END_RANGE_MOMENTUM(Exercise.LEG_EXTENSION),
+    LE_HIP_LIFT(Exercise.LEG_EXTENSION);
 
     val code: String get() = name
 }
@@ -28,12 +31,13 @@ enum class ErrorCode {
  * A repetition closed during a set, numbered from 1. It spans from the frame its primary angle
  * left the start band past the hysteresis to the frame it entered the band again: [durationMs]
  * between those frames' timestamps, and [minAngle] and [maxAngle] over the frames in between,
- * both included. [errors] are the distinct posture errors confirmed during it.
+ * both included. [errors] are the distinct posture errors confirmed during it, in the order they
+ * were first confirmed.
  */
 data class Repetition(
     val number: Int,
     val durationMs: Long,
-    val errors: List<ErrorCode>,
+    val errors: List<DetectedError>,
     val minAngle: Double,
     val maxAngle: Double,
 ) {
@@ -41,8 +45,11 @@ data class Repetition(
     val isCorrect: Boolean get() = errors.isEmpty()
 }
 
-/** What one frame did to the state machine: the phases it entered, in order, and the repetition it closed. */
-internal data class Advance(val phasesEntered: List<Phase>, val repetition: Repetition?)
+/**
+ * What one frame did to the state machine: the phases it entered, in order, the posture errors it
+ * confirmed, and the repetition it closed.
+ */
+internal data class Advance(val phasesEntered: List<Phase>, val confirmedErrors: List<ConfirmedError>, val repetition: Repetition?)
 
 /** The repetitions a set counted: all of them, and those without errors. */
 data class SetTotals(val totalRepetitions: Int, val correctRepetitions: Int)
@@ -64,6 +71,9 @@ data class SetTotals(val totalRepetitions: Int, val correctRepetitions: Int)
  *
  * One frame may go through several transitions, as when a slow frame rate jumps from the band
  * past the limit; the frame reports every phase it entered, in order.
+ *
+ * The exercise's posture rules ([ExerciseConfig.rules]) are applied to each frame by a
+ * [RuleEngine], and a repetition closes with the errors they confirmed during it.
  */
 internal class RepetitionStateMachine(private val config: ExerciseConfig) {
 
@@ -74,6 +84,7 @@ internal class RepetitionStateMachine(private val config: ExerciseConfig) {
     private var correct = 0
     private var lostSinceMs: Long? = null
     private var current: RepetitionInProgress? = null
+    private val rules = RuleEngine(config.rules)
 
     /** The furthest [away] the angle got in `TURNAROUND`. */
     private var extreme = 0.0
@@ -81,36 +92,41 @@ internal class RepetitionStateMachine(private val config: ExerciseConfig) {
     val totals: SetTotals get() = SetTotals(total, correct)
 
     /**
-     * Advances on the frame at [timestampMs] whose primary angle is [angle], null while framing
-     * is not valid. The loss is timed from the first frame without valid framing.
+     * Advances on the frame at [timestampMs] whose primary angle is [angle] and whose measured
+     * side's body points are [body]; both null while framing is not valid. The loss is timed from
+     * the first frame without valid framing.
      */
-    fun advance(timestampMs: Long, angle: Double?): Advance {
+    fun advance(timestampMs: Long, angle: Double?, body: BodyFrame?): Advance {
         val entered = mutableListOf<Phase>()
-        if (angle == null) {
+        if (angle == null || body == null) {
+            rules.loseFraming()
             val since = lostSinceMs ?: timestampMs.also { lostSinceMs = it }
             if (timestampMs - since > config.maxLostFramingMs) pause(entered)
-            return Advance(entered, repetition = null)
+            return Advance(entered, confirmedErrors = emptyList(), repetition = null)
         }
         lostSinceMs?.let { since ->
             lostSinceMs = null
             if (timestampMs - since > config.maxLostFramingMs) pause(entered)
         }
+        val startPhase = phase
         current?.include(angle)
-        var closed: Repetition? = null
+        var closed: RepetitionInProgress? = null
         while (true) {
             val (next, repetition) = transition(timestampMs, angle) ?: break
             phase = next
             entered += next
             closed = repetition ?: closed
         }
-        return Advance(entered, closed)
+        val confirmed = rules.frame(timestampMs, body, listOf(startPhase) + entered, repetitionGoesOn = current != null || closed != null)
+        return Advance(entered, confirmed, closed?.let { close(it, timestampMs) })
     }
 
-    /** The next phase from the current one on [angle], and the repetition it closes; null to stay. */
-    private fun transition(timestampMs: Long, angle: Double): Pair<Phase, Repetition?>? = when (phase) {
+    /** The next phase from the current one on [angle], and the repetition it ends; null to stay. */
+    private fun transition(timestampMs: Long, angle: Double): Pair<Phase, RepetitionInProgress?>? = when (phase) {
         Phase.IDLE -> if (angle in config.startBand) Phase.START to null else null
         Phase.START -> if (away(angle) > away(nearEdge) + config.hysteresis) {
             current = RepetitionInProgress(timestampMs, angle)
+            rules.beginRepetition(timestampMs)
             Phase.OUTWARD to null
         } else {
             null
@@ -122,6 +138,7 @@ internal class RepetitionStateMachine(private val config: ExerciseConfig) {
             }
             angle in config.startBand -> {
                 current = null
+                rules.discardRepetition()
                 Phase.START to null
             }
             else -> null
@@ -130,18 +147,24 @@ internal class RepetitionStateMachine(private val config: ExerciseConfig) {
             extreme = maxOf(extreme, away(angle))
             if (away(angle) < extreme - config.hysteresis) Phase.RETURN to null else null
         }
-        Phase.RETURN -> if (angle in config.startBand) Phase.START to close(timestampMs) else null
+        Phase.RETURN -> if (angle in config.startBand) {
+            val repetition = checkNotNull(current) { "A repetition returned without beginning" }
+            current = null
+            Phase.START to repetition
+        } else {
+            null
+        }
     }
 
-    private fun close(timestampMs: Long): Repetition {
-        val repetition = checkNotNull(current) { "A repetition returned without beginning" }
-        current = null
+    /** Counts [repetition], which closed on the frame at [timestampMs], with the errors confirmed during it. */
+    private fun close(repetition: RepetitionInProgress, timestampMs: Long): Repetition {
+        val errors = rules.closeRepetition()
         total++
-        correct++
+        if (errors.isEmpty()) correct++
         return Repetition(
             number = total,
             durationMs = timestampMs - repetition.startMs,
-            errors = emptyList(),
+            errors = errors,
             minAngle = repetition.minAngle,
             maxAngle = repetition.maxAngle,
         )
@@ -152,6 +175,7 @@ internal class RepetitionStateMachine(private val config: ExerciseConfig) {
         if (phase != Phase.IDLE) entered += Phase.IDLE
         phase = Phase.IDLE
         current = null
+        rules.discardRepetition()
     }
 
     /** The edge of the start band that faces the limit. */

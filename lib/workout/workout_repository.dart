@@ -1,3 +1,4 @@
+import '../analysis/repetition.dart' show DetectedError, ErrorCode;
 import 'workout.dart';
 
 /// Where workout sessions, sets and repetitions are kept (Diseño §4.2, `WorkoutRepository`).
@@ -7,6 +8,8 @@ abstract interface class WorkoutRepository {
   Future<WorkoutSession?> openSession();
 
   Future<void> saveSession(WorkoutSession session);
+
+  Future<WorkoutSession?> sessionById(String id);
 
   /// The sets of the workout session [sessionId], by position.
   Future<List<ExerciseSet>> setsOf(String sessionId);
@@ -26,6 +29,10 @@ abstract interface class WorkoutRepository {
   /// The repetitions of the set [setId], by number.
   Future<List<Repetition>> repetitionsOf(String setId);
 
-  /// Inserts [repetition] and moves the end of its set to [setEndedAt], together.
-  Future<void> saveRepetition(Repetition repetition, {required DateTime setEndedAt});
+  /// The detected errors of every repetition of the set [setId], one per repetition they occurred in.
+  Future<List<ErrorCode>> errorsOf(String setId);
+
+  /// Inserts [repetition] with its detected [errors] and moves the end of its set to
+  /// [setEndedAt], together.
+  Future<void> saveRepetition(Repetition repetition, {required List<DetectedError> errors, required DateTime setEndedAt});
 }

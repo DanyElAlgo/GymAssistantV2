@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import '../l10n/app_localizations.dart';
 import '../routing/app_router.dart';
 import '../workout/workout_service.dart';
+import 'error_presentation.dart';
 import 'exercise_presentation.dart';
 
 /// P10, Fin de la serie: the set summary, and the weight, RIR and discomfort that close the set
@@ -138,7 +139,8 @@ final _weightFormat = TextInputFormatter.withFunction(
   (oldValue, newValue) => RegExp(r'^(\d{1,4}([.,]\d?)?)?$').hasMatch(newValue.text) ? newValue : oldValue,
 );
 
-/// The set summary: the exercise and its total repetitions.
+/// The set summary (HU-17): the exercise, its total repetitions, the share of correct ones and
+/// its most frequent error, if any.
 class _Summary extends StatelessWidget {
   const _Summary(this.endedSet);
 
@@ -157,6 +159,9 @@ class _Summary extends StatelessWidget {
             Text(endedSet.exercise.localizedName(l10n), style: text.titleMedium),
             const SizedBox(height: 4),
             Text(l10n.setEndRepetitions(endedSet.totalRepetitions), style: text.bodyLarge),
+            Text(l10n.setEndCorrect(endedSet.correctRepetitions / endedSet.totalRepetitions), style: text.bodyLarge),
+            if (endedSet.mostFrequentError case final error?)
+              Text(l10n.setEndMostFrequentError(error.localizedName(l10n)), style: text.bodyLarge),
           ],
         ),
       ),

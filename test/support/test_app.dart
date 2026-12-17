@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:gymassistant/analysis/analysis_providers.dart';
+import 'package:gymassistant/analysis/rules_file.dart';
 import 'package:gymassistant/app.dart';
 import 'package:gymassistant/preferences/preferences_service.dart';
 import 'package:gymassistant/research/debug_panel.dart';
@@ -58,6 +61,11 @@ Future<void> pumpApp(
       ),
       wallClockMsProvider.overrideWithValue((clock ?? FakeClock(0)).call),
       localDatabaseProvider.overrideWithValue(database ?? memoryDatabase()),
+      // The shipped rules files, read at once: asset loading would wait on real I/O that
+      // widget tests never let finish.
+      rulesFileProvider.overrideWith(
+        (ref, version) async => RulesFile.parse(File('assets/rules/rules_v$version.json').readAsStringSync()),
+      ),
     ],
     child: const GymAssistantApp(),
   ));

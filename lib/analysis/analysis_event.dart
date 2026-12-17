@@ -4,7 +4,7 @@ import 'body.dart';
 import 'repetition.dart';
 
 /// An event from the native analysis over `gymassistant/analysis/events`
-/// (Diseño §11.4): `framing`, `phase`, `repetition` and `performance` so far.
+/// (Diseño §11.4): `framing`, `phase`, `error`, `repetition` and `performance`.
 sealed class AnalysisEvent {
   const AnalysisEvent({required this.emittedAtMs});
 
@@ -93,8 +93,8 @@ final class RepetitionEvent extends AnalysisEvent {
   /// Whether it has no detected errors.
   final bool isCorrect;
 
-  /// The distinct posture errors confirmed during it.
-  final List<ErrorCode> errors;
+  /// The distinct posture errors confirmed during it, in the order they were first confirmed.
+  final List<DetectedError> errors;
 
   final double minAngle;
   final double maxAngle;
@@ -116,6 +116,35 @@ final class RepetitionEvent extends AnalysisEvent {
   @override
   String toString() =>
       'RepetitionEvent(t: $emittedAtMs, number: $number, duration_ms: $durationMs, correct: $isCorrect, errors: $errors, angles: $minAngle–$maxAngle)';
+}
+
+/// `error`, as the native analysis confirms a posture error during a set, in silent mode too
+/// (HU-16, ADR-0007).
+final class ErrorEvent extends AnalysisEvent {
+  const ErrorEvent({required super.emittedAtMs, required this.errorCode, required this.priority, required this.capturedAtMs});
+
+  final ErrorCode errorCode;
+
+  /// Its rule's priority, 1 the highest: 1 sounds the alert tone, 2 the soft one.
+  final int priority;
+
+  /// When the frame that confirmed it was captured, in wall-clock milliseconds since the epoch,
+  /// like [emittedAtMs]: the start of the alert latency (RNF-01).
+  final int capturedAtMs;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ErrorEvent &&
+      other.emittedAtMs == emittedAtMs &&
+      other.errorCode == errorCode &&
+      other.priority == priority &&
+      other.capturedAtMs == capturedAtMs;
+
+  @override
+  int get hashCode => Object.hash(emittedAtMs, errorCode, priority, capturedAtMs);
+
+  @override
+  String toString() => 'ErrorEvent(t: $emittedAtMs, ${errorCode.code}, priority: $priority, captured_at_ms: $capturedAtMs)';
 }
 
 /// `performance`, once per second, to measure RNF-01 and RNF-02.

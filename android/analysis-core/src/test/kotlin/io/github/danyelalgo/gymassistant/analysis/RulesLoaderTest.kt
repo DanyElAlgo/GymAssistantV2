@@ -55,6 +55,37 @@ class RulesLoaderTest {
     }
 
     @Test
+    fun `the shipped rules 0_3_0 add the lat pulldown's posture rules, and framing requires the body points they use`() {
+        val rules = RulesLoader.parse(File(rulesDir, "rules_v0.3.0.json").readText(), expectedVersion = "0.3.0")
+        val latPulldown = rules.forExercise(Exercise.LAT_PULLDOWN)
+
+        assertEquals(
+            listOf(BodyPoint.SHOULDER, BodyPoint.ELBOW, BodyPoint.WRIST, BodyPoint.EAR, BodyPoint.NOSE, BodyPoint.HIP),
+            latPulldown.requiredPoints,
+        )
+        assertEquals(
+            listOf(
+                // Marco Teórico §2.5: the wrists must not pass behind the line of the ears. In the
+                // side_* recordings, as the postureMeasures tool reads them (SCRUM-68), the wrist
+                // stays 0.22–0.34 trunk lengths in front of it at the turnaround of every correct
+                // pull, and goes 0.13–0.23 behind it, for 700 ms or more, in every behind-the-neck
+                // pull; 200 ms of persistence is 3 frames at 15 fps.
+                BarBehindNeckRule(priority = 1, phases = setOf(Phase.TURNAROUND), persistenceMs = 200, wristBehindEar = 0.0),
+                // Marco Teórico §2.5: a steady lean of up to about 30° is acceptable. In the same
+                // recordings and tool, the trunk's lean changes by 5.0° at most in the repetitions
+                // labelled correct, and by 5.8° or more in the swinging ones that stay under 30°.
+                TorsoSwingRule(priority = 2, phases = setOf(Phase.OUTWARD, Phase.TURNAROUND, Phase.RETURN), maxLean = 30.0, maxLeanChange = 5.5),
+            ),
+            latPulldown.rules,
+        )
+        // The phase thresholds are those of 0.2.0.
+        val previous = RulesLoader.parse(File(rulesDir, "rules_v0.2.0.json").readText(), expectedVersion = "0.2.0").forExercise(Exercise.LAT_PULLDOWN)
+        assertEquals(previous.copy(version = "0.3.0", requiredPoints = latPulldown.requiredPoints, rules = latPulldown.rules), latPulldown)
+        assertEquals(emptyList<PostureRule>(), rules.forExercise(Exercise.LEG_PRESS_45).rules)
+        assertEquals(emptyList<PostureRule>(), rules.forExercise(Exercise.LEG_EXTENSION).rules)
+    }
+
+    @Test
     fun `the movement's direction follows the limit, so the leg extension's knee opens, the leg press's closes`() {
         val rules = RulesLoader.parse(File(rulesDir, "rules_v0.2.0.json").readText(), expectedVersion = "0.2.0")
 
@@ -90,13 +121,13 @@ class RulesLoaderTest {
 
     @Test
     fun `the ear, the nose, the heel and the foot index can be required`() {
-        val json = validRules.replace("[\"shoulder\", \"elbow\", \"wrist\"]", "[\"ear\", \"nose\", \"heel\", \"foot_index\"]")
+        val json = validRules.replace("[\"hip\", \"knee\", \"ankle\"]", "[\"hip\", \"knee\", \"ankle\", \"ear\", \"nose\", \"heel\", \"foot_index\"]")
 
         val rules = RulesLoader.parse(json, expectedVersion = "0.2.0")
 
         assertEquals(
-            listOf(BodyPoint.EAR, BodyPoint.NOSE, BodyPoint.HEEL, BodyPoint.FOOT_INDEX),
-            rules.forExercise(Exercise.LAT_PULLDOWN).requiredPoints,
+            listOf(BodyPoint.HIP, BodyPoint.KNEE, BodyPoint.ANKLE, BodyPoint.EAR, BodyPoint.NOSE, BodyPoint.HEEL, BodyPoint.FOOT_INDEX),
+            rules.forExercise(Exercise.LEG_PRESS_45).requiredPoints,
         )
     }
 
@@ -129,7 +160,18 @@ class RulesLoaderTest {
 
     @Test
     fun `an exercise without required body points is rejected`() {
-        assertRejected(validRules.replace("[\"shoulder\", \"elbow\", \"wrist\"]", "[]"))
+        assertRejected(validRules.replace("[\"hip\", \"knee\", \"ankle\"]", "[]"))
+    }
+
+    @Test
+    fun `an exercise that does not require the body points of its primary angle is rejected`() {
+        assertRejected(validRules.replace("[\"shoulder\", \"elbow\", \"wrist\", \"ear\", \"nose\", \"hip\"]", "[\"shoulder\", \"wrist\", \"ear\", \"nose\", \"hip\"]"))
+    }
+
+    @Test
+    fun `an exercise that does not require every body point its posture rules use is rejected, so no rule lets a repetition pass unseen`() {
+        assertRejected(validRules.replace("\"wrist\", \"ear\", \"nose\", \"hip\"]", "\"wrist\", \"ear\", \"nose\"]"))
+        assertRejected(validRules.replace("\"wrist\", \"ear\", \"nose\", \"hip\"]", "\"wrist\", \"ear\", \"hip\"]"))
     }
 
     @Test
@@ -189,12 +231,68 @@ class RulesLoaderTest {
 
     @Test
     fun `an exercise without its list of posture rules is rejected`() {
-        assertRejected(validRules.replace(",\n      \"rules\": []", ""))
+        assertRejected(validRules.replace(",\n      \"rules\": []\n    },\n    {\n      \"code\": \"LAT_PULLDOWN\"", "\n    },\n    {\n      \"code\": \"LAT_PULLDOWN\""))
     }
 
     @Test
     fun `a posture rule this version cannot apply is rejected, rather than measured without`() {
-        assertRejected(validRules.replace("\"rules\": []", "\"rules\": [{ \"error_code\": \"LPD_TORSO_SWING\" }]"))
+        val legPressValgus = """{ "error_code": "LP_KNEE_VALGUS", "kind": "frame", "priority": 1, "phases": ["OUTWARD"], "persistence_ms": 200, "thresholds": {} }"""
+        assertRejected(validRules.replaceFirst("\"rules\": []", "\"rules\": [$legPressValgus]"))
+    }
+
+    @Test
+    fun `a posture rule of another exercise is rejected`() {
+        assertRejected(validRules.replace("\"LPD_BEHIND_NECK\"", "\"LE_HIP_LIFT\""))
+    }
+
+    @Test
+    fun `an unknown error code is rejected`() {
+        assertRejected(validRules.replace("\"LPD_BEHIND_NECK\"", "\"LPD_GRIP_WIDTH\""))
+    }
+
+    @Test
+    fun `a posture rule that appears twice is rejected`() {
+        assertRejected(validRules.replace("\"LPD_TORSO_SWING\"", "\"LPD_BEHIND_NECK\""))
+    }
+
+    @Test
+    fun `a posture rule declared of the other kind than the one it measures is rejected`() {
+        assertRejected(validRules.replace("\"kind\": \"frame\"", "\"kind\": \"repetition\""))
+        assertRejected(validRules.replace("\"kind\": \"repetition\"", "\"kind\": \"frame\""))
+        assertRejected(validRules.replace("\"kind\": \"frame\"", "\"kind\": \"sometimes\""))
+    }
+
+    @Test
+    fun `a frame rule needs its persistence, a time that is not negative, and a repetition rule has none`() {
+        assertRejected(validRules.replace("\"persistence_ms\": 200,", ""))
+        assertRejected(validRules.replace("\"persistence_ms\": 200,", "\"persistence_ms\": -1,"))
+        assertRejected(validRules.replace("\"phases\": [\"OUTWARD\", \"TURNAROUND\", \"RETURN\"],", "\"phases\": [\"OUTWARD\", \"TURNAROUND\", \"RETURN\"], \"persistence_ms\": 200,"))
+    }
+
+    @Test
+    fun `a priority below 1 is rejected, since 1 is the highest`() {
+        assertRejected(validRules.replace("\"priority\": 2,", "\"priority\": 0,"))
+    }
+
+    @Test
+    fun `a posture rule without phases, or with a phase outside the repetition's cycle, is rejected`() {
+        assertRejected(validRules.replace("[\"TURNAROUND\"]", "[]"))
+        assertRejected(validRules.replace("[\"TURNAROUND\"]", "[\"PULL\"]"))
+        assertRejected(validRules.replace("[\"TURNAROUND\"]", "[\"IDLE\"]"))
+    }
+
+    @Test
+    fun `a posture rule without one of its thresholds, or with one it does not use, is rejected`() {
+        assertRejected(validRules.replace("{ \"max_lean\": 30, \"max_lean_change\": 5.5 }", "{ \"max_lean\": 30 }"))
+        assertRejected(validRules.replace("{ \"wrist_behind_ear\": 0.0 }", "{ \"wrist_behind_ear\": 0.0, \"wrist_above_ear\": 0.1 }"))
+        assertRejected(validRules.replace("\"max_lean\": 30", "\"max_lean\": null"))
+    }
+
+    @Test
+    fun `a lean that is not from 0 to 90 degrees from the vertical, or a negative lean change, is rejected`() {
+        assertRejected(validRules.replace("\"max_lean\": 30", "\"max_lean\": 95"))
+        assertRejected(validRules.replace("\"max_lean\": 30", "\"max_lean\": -5"))
+        assertRejected(validRules.replace("\"max_lean_change\": 5.5", "\"max_lean_change\": -1"))
     }
 
     @Test
@@ -232,12 +330,28 @@ class RulesLoaderTest {
             },
             {
               "code": "LAT_PULLDOWN",
-              "required_points": ["shoulder", "elbow", "wrist"],
+              "required_points": ["shoulder", "elbow", "wrist", "ear", "nose", "hip"],
               "start_band": { "min": 125, "max": 180 },
               "limit": 110,
               "hysteresis": 10,
               "max_lost_framing_ms": 1000,
-              "rules": []
+              "rules": [
+                {
+                  "error_code": "LPD_BEHIND_NECK",
+                  "kind": "frame",
+                  "priority": 1,
+                  "phases": ["TURNAROUND"],
+                  "persistence_ms": 200,
+                  "thresholds": { "wrist_behind_ear": 0.0 }
+                },
+                {
+                  "error_code": "LPD_TORSO_SWING",
+                  "kind": "repetition",
+                  "priority": 2,
+                  "phases": ["OUTWARD", "TURNAROUND", "RETURN"],
+                  "thresholds": { "max_lean": 30, "max_lean_change": 5.5 }
+                }
+              ]
             },
             {
               "code": "LEG_EXTENSION",

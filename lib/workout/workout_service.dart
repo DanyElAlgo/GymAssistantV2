@@ -7,6 +7,8 @@ import 'package:uuid/uuid.dart';
 import '../analysis/analysis_bridge.dart';
 import '../analysis/analysis_event.dart';
 import '../analysis/analysis_providers.dart';
+import '../analysis/repetition.dart' show ErrorCode;
+import '../analysis/rules_file.dart';
 import '../analysis/rules_version.dart';
 import '../storage/storage_providers.dart';
 import '../training/exercise.dart';
@@ -15,12 +17,14 @@ import 'workout_repository.dart';
 
 /// Records the sets of a workout session as they happen (Diseño §4.2, `WorkoutService`; DS-01).
 class WorkoutService {
-  /// [clock] gives the wall-clock time in milliseconds since the epoch.
-  WorkoutService({required this._repository, required this._bridge, required this._clock});
+  /// [clock] gives the wall-clock time in milliseconds since the epoch; [rulesFile] reads the
+  /// shipped rules file of a version.
+  WorkoutService({required this._repository, required this._bridge, required this._clock, required this._rulesFile});
 
   final WorkoutRepository _repository;
   final AnalysisBridge _bridge;
   final int Function() _clock;
+  final Future<RulesFile> Function(String version) _rulesFile;
 
   static const _uuid = Uuid();
 
@@ -78,7 +82,7 @@ class WorkoutService {
     );
     final closedAt = _now();
     _saving = _saving
-        .then((_) => _repository.saveRepetition(repetition, setEndedAt: closedAt))
+        .then((_) => _repository.saveRepetition(repetition, errors: event.errors, setEndedAt: closedAt))
         .catchError((Object error, StackTrace stack) => FlutterError.reportError(FlutterErrorDetails(
               exception: error,
               stack: stack,
@@ -115,12 +119,16 @@ class WorkoutService {
     final set = await _repository.setById(setId);
     if (set == null || set.status == RecordStatus.finished) return null;
     final repetitions = await _repository.repetitionsOf(setId);
-    final earlier = (await _repository.setsOf(set.sessionId))
-        .where((other) => other.exercise == set.exercise && other.status == RecordStatus.finished);
+    final sets = await _repository.setsOf(set.sessionId);
+    final earlier = sets.where((other) => other.exercise == set.exercise && other.status == RecordStatus.finished);
+    // A workout session is measured with one rules version throughout (ADR-0006).
+    final rules = await _rulesFile((await _repository.sessionById(set.sessionId))!.rulesVersion);
     return EndedSet(
       id: set.id,
       exercise: set.exercise,
       totalRepetitions: repetitions.length,
+      correctRepetitions: repetitions.where((repetition) => repetition.isCorrect).length,
+      mostFrequentError: rules.mostFrequentError(set.exercise, await _repository.errorsOf(setId)),
       lastWeightKg: earlier.lastOrNull?.weightKg,
     );
   }
@@ -195,13 +203,28 @@ class WorkoutService {
   }
 }
 
-/// A set that ended and waits on P10 for its weight, RIR and discomfort.
+/// A set that ended and waits on P10 for its weight, RIR and discomfort, with its summary
+/// (HU-17).
 class EndedSet {
-  const EndedSet({required this.id, required this.exercise, required this.totalRepetitions, this.lastWeightKg});
+  const EndedSet({
+    required this.id,
+    required this.exercise,
+    required this.totalRepetitions,
+    required this.correctRepetitions,
+    this.mostFrequentError,
+    this.lastWeightKg,
+  });
 
   final String id;
   final Exercise exercise;
   final int totalRepetitions;
+
+  /// The repetitions without detected errors.
+  final int correctRepetitions;
+
+  /// Its most frequent detected error, a tie going to the higher priority and then to the
+  /// earlier rule in the rules file; null when it has none.
+  final ErrorCode? mostFrequentError;
 
   /// The weight of the last finished set of the same exercise in the workout session, which
   /// P10 starts with; null when there is none.
@@ -212,4 +235,5 @@ final workoutServiceProvider = Provider<WorkoutService>((ref) => WorkoutService(
       repository: ref.watch(localDatabaseProvider),
       bridge: ref.watch(analysisBridgeProvider),
       clock: ref.watch(wallClockMsProvider),
+      rulesFile: (version) => ref.read(rulesFileProvider(version).future),
     ));
