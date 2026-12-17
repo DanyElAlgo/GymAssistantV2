@@ -4,16 +4,6 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
-/** A ROM movement (GLOSSARY): one joint motion in one direction that the ROM analyser measures (ADR-0016). */
-enum class RomMovement(val code: String) {
-    ELBOW_FLEXION("ELBOW_FLEXION"),
-    ELBOW_EXTENSION("ELBOW_EXTENSION");
-
-    companion object {
-        fun fromCode(code: String): RomMovement? = entries.firstOrNull { it.code == code }
-    }
-}
-
 /**
  * How a ROM movement's clinical angle is derived from its joint angle θ. The elbow slice builds
  * one (ADR-0016): [SIGNED_SUPPLEMENT], 180° − θ, positive in flexion and negative in
