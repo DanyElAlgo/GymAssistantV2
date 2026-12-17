@@ -60,6 +60,14 @@ tasks.register<JavaExec>("setFrameRates") {
     mainClass.set("io.github.danyelalgo.gymassistant.analysis.tools.SetFrameRatesKt")
 }
 
+// The repetitions of analysed recordings and the errors the app counted in each (SCRUM-70).
+// Usage: ./gradlew :analysis-core:repetitionErrors --args="<recording or directory>..."
+tasks.register<JavaExec>("repetitionErrors") {
+    description = "Prints each recording's repetitions with their posture errors, the correct share and each error's share."
+    classpath = tools.runtimeClasspath
+    mainClass.set("io.github.danyelalgo.gymassistant.analysis.tools.RepetitionErrorsKt")
+}
+
 // What the lat pulldown's posture rules measure in each repetition, to read thresholds off (SCRUM-68).
 // Usage: ./gradlew :analysis-core:postureMeasures --args="<rules version> <recording or directory>..."
 tasks.register<JavaExec>("postureMeasures") {

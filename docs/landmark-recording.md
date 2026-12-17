@@ -67,6 +67,26 @@ The research build records every set from `startSet` to `stopSet`, one row per f
 - **Header**: `source` is `app`. `silent_mode` is the workout session's, which Dart passes with `startSet`; Kotlin writes it here and changes nothing else for it (ADR-0007). `camera_position` is the one P07 recommends for the exercise (`oblique` for the leg press, `side` for the other two); the app cannot tell where the phone actually stands. `participant_code` comes from the research settings: letters, digits, `-` and `_`, up to 12 characters, as long as the account's `research_code` (Diseño §8). `measured_side` is the side fixed for the set: the one P08 chose, or, for a set started before framing was valid, the one chosen during the set; the header is written once it is known. `model_variant` is the model actually loaded, and it holds for the whole set: the app analyses with one fixed variant, which the research build's `debug.gymassistant.model` system property (`full` or `lite`, set with `adb shell setprop`) replaces when the app starts; an invalid value is ignored with a warning in the log. `fps` is the frame rate the camera is asked for (30): with the latest-frame strategy, fewer frames may be analysed, so the timestamps are the reference. `app_version` is the `pubspec.yaml` version, without the research build's `-research` suffix.
 - **Beep**: when recording starts, a 200 ms tone plays (`ToneGenerator`, `TONE_PROP_BEEP`), and `beep_timestamp_ms` holds the moment it was asked to play, on the frames' clock; the sound starts a few milliseconds later. It is empty if the phone could not play it. No beep plays when recording is off.
 
+## Repetitions and errors
+
+A row holds an error only on the frame that confirmed it, so a set's repetitions and their errors have to be read back from the `phase` and `confirmed_errors` columns. From `android/`:
+
+```sh
+./gradlew :analysis-core:repetitionErrors --args="C:/path/to/exported/recordings"
+```
+
+It takes analysed recordings or directories of them, with absolute paths: the research build's from SCRUM-70 on, or the video tool's after its analysis step. For each one it prints a Markdown table with every counted repetition, its start and duration in seconds from the first frame, and its errors. Below the table come the set's correct share, how many repetitions carry each error, and what was not counted. The app keeps the same repetitions and errors in its local database (`repetition` and `detected_error`), which its set summary is computed from.
+
+It follows the core's rules on each frame's phase:
+
+- A repetition begins on the frame that leaves `START` for a moving phase.
+- It counts on the frame that enters `START` again from `TURNAROUND` or `RETURN`.
+- It doesn't count when it enters `START` from `OUTWARD` (a partial range) or enters `IDLE` (framing lost for too long).
+- An error belongs to the repetition under way on the frame that confirmed it, including the frame that closes it. A repetition rule such as the torso swing is judged on that closing frame, whose phase already reads `START`.
+- Errors confirmed between repetitions, in a partial range or in a repetition cut short were alerted but counted in no repetition. The tool lists them apart.
+
+A frame keeps only the last phase it entered. A frame that went from `OUTWARD` past the limit and back into the band would therefore read as a partial range.
+
 ## Set frame rate
 
 A research-build recording has one row per frame analysed during the set, so its timestamps measure the set frame rate (GLOSSARY) that RNF-02 and RNF-03 are judged on (SCRUM-55). From `android/`:
