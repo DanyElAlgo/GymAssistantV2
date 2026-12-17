@@ -16,7 +16,9 @@ import java.util.concurrent.Executors
 
 /**
  * Research build only (ADR-0013): records every set as a landmark recording (HU-33), with a
- * synchronisation beep at its start, unless the research settings turn recording off. The
+ * synchronisation beep at its start, unless the research settings turn recording off. The beep is
+ * also the set's start tone in this build, so it sounds at every set start, recorded or not, and
+ * the Flutter side plays no start tone of its own (HU-34). The
  * research settings screen reaches the settings and the recordings through [ResearchChannel].
  * The Play build has a version of this class that does nothing.
  *
@@ -36,16 +38,16 @@ class SetRecorder(activity: Activity, messenger: BinaryMessenger) {
     // Replaced on the main thread, used on the analysis thread.
     @Volatile private var recording: SetRecording? = null
 
-    /** Starts recording the set, with the beep, unless recording is off. */
+    /** Plays the beep, and starts recording the set unless recording is off. */
     fun startSet(start: SetStart) {
         stopSet()
+        val beepAtMs = beep(start.clockMs)
         if (!settings.recordingEnabled) return
         val size = start.analysisSize
         if (size == null) {
             Log.w(TAG, "No frame analysed yet: this set is not recorded")
             return
         }
-        val beepAtMs = beep(start.clockMs)
         val header = RecordingHeader(
             source = RecordingSource.APP,
             cameraPosition = start.config.exercise.recommendedCameraPosition,

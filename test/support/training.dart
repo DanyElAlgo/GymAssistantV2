@@ -33,11 +33,19 @@ FramingEvent framing({
   bool isValid = false,
   List<BodyPoint> missing = const [],
   Side? side,
+  bool inStartPosition = false,
 }) =>
-    FramingEvent(emittedAtMs: 0, personDetected: personDetected, isValid: isValid, missingPoints: missing, measuredSide: side);
+    FramingEvent(
+      emittedAtMs: 0,
+      personDetected: personDetected,
+      isValid: isValid,
+      missingPoints: missing,
+      measuredSide: side,
+      inStartPosition: inStartPosition,
+    );
 
-/// Opens P08 for the lat pulldown, waits for valid framing and starts the set (P09). The
-/// texts it taps default to Spanish.
+/// Opens P08 for the lat pulldown, taps start and holds the start position for the 5 s of the
+/// start hold, which starts the set (P09). The texts it taps default to Spanish.
 Future<void> openSet(
   WidgetTester tester,
   FakeAnalysisBridge bridge, {
@@ -46,9 +54,10 @@ Future<void> openSet(
   String start = 'Empezar',
 }) async {
   await openFraming(tester, exercise: exercise, openCamera: openCamera);
-  bridge.emit(framing(isValid: true, side: Side.left));
+  bridge.emit(framing(isValid: true, side: Side.left, inStartPosition: true));
   await tester.pumpAndSettle();
   await tester.tap(find.widgetWithText(FilledButton, start));
+  await tester.pump(const Duration(seconds: 5));
   await tester.pumpAndSettle();
 }
 

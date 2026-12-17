@@ -138,7 +138,23 @@
   },
   "startSet": "Empezar",
   "@startSet": {
-    "description": "P08 button that starts the set; locked until framing is valid."
+    "description": "P08 button that opens the start hold (HU-34): the set starts by itself once the user holds the start position for 5 s, within a minute. Enabled as soon as the camera works."
+  },
+  "startHoldPrompt": "Ponte en posición",
+  "@startHoldPrompt": {
+    "description": "P08 during the start hold (HU-34), read from the machine about 2 m away."
+  },
+  "startHoldCancel": "Cancelar",
+  "@startHoldCancel": {
+    "description": "P08 button that gives up the start hold and leaves P08 as it was before tapping start."
+  },
+  "startHoldTimedOut": "No estabas en pantalla",
+  "@startHoldTimedOut": {
+    "description": "Dialog on P06 after the start hold's minute ran out without the set starting (HU-34). Wording fixed by the acceptance criteria."
+  },
+  "startHoldTimedOutClose": "Aceptar",
+  "@startHoldTimedOutClose": {
+    "description": "Closes the dialog shown when the start hold's minute ran out."
   },
   "finishSet": "Terminar",
   "@finishSet": {

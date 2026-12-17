@@ -10,12 +10,14 @@ import '../routing/app_router.dart';
 import '../workout/workout_service.dart';
 import 'exercise.dart';
 import 'exercise_presentation.dart';
+import 'training_notice.dart';
 
 /// P06, Elegir ejercicio. The silent mode switch arrives in F2 (HU-20). In the research build,
 /// the app bar also opens the research settings (ADR-0013).
 ///
 /// The app opens here, so this is where a set left open by an unexpected close is offered to
-/// be closed on P10 or discarded (RNF-06, Diseño §10.2).
+/// be closed on P10 or discarded (RNF-06, Diseño §10.2). It also shows the [TrainingNotice] of a
+/// training screen that gave up and came back here.
 class ChooseExerciseScreen extends ConsumerStatefulWidget {
   const ChooseExerciseScreen({super.key});
 
@@ -46,8 +48,21 @@ class _ChooseExerciseScreenState extends ConsumerState<ChooseExerciseScreen> {
     }
   }
 
+  /// Shows the pending notice once the screen that posted it has left the navigator.
+  void _showNoticeAfterThisFrame() {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      final notice = ref.read(pendingTrainingNoticeProvider.notifier).take();
+      if (notice == null) return;
+      await showDialog<void>(context: context, barrierDismissible: false, builder: (context) => _NoticeDialog(notice));
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    ref.listen(pendingTrainingNoticeProvider, (_, notice) {
+      if (notice != null) _showNoticeAfterThisFrame();
+    });
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
@@ -90,6 +105,28 @@ class _InterruptedSetDialog extends StatelessWidget {
           TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.discardSetConfirm)),
           TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.interruptedSetClose)),
         ],
+      ),
+    );
+  }
+}
+
+/// A [TrainingNotice], closed only by its button.
+class _NoticeDialog extends StatelessWidget {
+  const _NoticeDialog(this.notice);
+
+  final TrainingNotice notice;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final (text, close) = switch (notice) {
+      TrainingNotice.startHoldTimedOut => (l10n.startHoldTimedOut, l10n.startHoldTimedOutClose),
+    };
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        content: Text(text),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(close))],
       ),
     );
   }

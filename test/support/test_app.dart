@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gymassistant/analysis/analysis_providers.dart';
 import 'package:gymassistant/analysis/rules_file.dart';
 import 'package:gymassistant/app.dart';
+import 'package:gymassistant/feedback/tone_player.dart';
 import 'package:gymassistant/preferences/preferences_service.dart';
 import 'package:gymassistant/research/debug_panel.dart';
 import 'package:gymassistant/research/research_build.dart';
@@ -34,7 +35,8 @@ Future<List<Map<String, Object?>>> storedRows(LocalDatabase database, String tab
 /// Starts the app as a phone set to [locale] would, with fakes instead of native code.
 /// [preferences] are the phone's saved options, empty by default; [researchBuild] adds what
 /// only the research build contains, with [research] as its native recordings; [database] is
-/// the phone's database, empty by default; [clock] is the wall clock the app reads.
+/// the phone's database, empty by default; [clock] is the wall clock the app reads; [tones]
+/// plays the app's tones.
 Future<void> pumpApp(
   WidgetTester tester, {
   Locale locale = const Locale('es'),
@@ -45,6 +47,7 @@ Future<void> pumpApp(
   FakeResearchBridge? research,
   LocalDatabase? database,
   FakeClock? clock,
+  FakeTonePlayer? tones,
 }) async {
   tester.platformDispatcher.localesTestValue = [locale];
   addTearDown(tester.platformDispatcher.clearLocalesTestValue);
@@ -60,6 +63,9 @@ Future<void> pumpApp(
         researchBuild ? () => ResearchSettingsScreen(bridge: research ?? FakeResearchBridge()) : null,
       ),
       wallClockMsProvider.overrideWithValue((clock ?? FakeClock(0)).call),
+      tonePlayerProvider.overrideWithValue(tones ?? FakeTonePlayer()),
+      // The research build's native beep is its start tone.
+      playsStartToneProvider.overrideWithValue(!researchBuild),
       localDatabaseProvider.overrideWithValue(database ?? memoryDatabase()),
       // The shipped rules files, read at once: asset loading would wait on real I/O that
       // widget tests never let finish.

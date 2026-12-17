@@ -12,8 +12,8 @@ sealed class AnalysisEvent {
   final int emittedAtMs;
 }
 
-/// `framing`, whenever the framing check's result changes: in P08 (HU-10), and in P09 when
-/// framing is lost or regained during the set.
+/// `framing`, whenever the framing check's result changes: in P08 (HU-10), where the start
+/// position starts the set (HU-34), and in P09 when framing is lost or regained during the set.
 final class FramingEvent extends AnalysisEvent {
   const FramingEvent({
     required super.emittedAtMs,
@@ -21,6 +21,7 @@ final class FramingEvent extends AnalysisEvent {
     required this.isValid,
     required this.missingPoints,
     this.measuredSide,
+    required this.inStartPosition,
   });
 
   /// Whether the camera sees a person at all.
@@ -36,6 +37,10 @@ final class FramingEvent extends AnalysisEvent {
   /// fixed even while framing is lost (ADR-0012).
   final Side? measuredSide;
 
+  /// Whether the user holds the start position: framing is valid and the primary angle is in the
+  /// exercise's start band. Reported before the set starts too.
+  final bool inStartPosition;
+
   @override
   bool operator ==(Object other) =>
       other is FramingEvent &&
@@ -43,14 +48,16 @@ final class FramingEvent extends AnalysisEvent {
       other.personDetected == personDetected &&
       other.isValid == isValid &&
       listEquals(other.missingPoints, missingPoints) &&
-      other.measuredSide == measuredSide;
+      other.measuredSide == measuredSide &&
+      other.inStartPosition == inStartPosition;
 
   @override
-  int get hashCode => Object.hash(emittedAtMs, personDetected, isValid, Object.hashAll(missingPoints), measuredSide);
+  int get hashCode =>
+      Object.hash(emittedAtMs, personDetected, isValid, Object.hashAll(missingPoints), measuredSide, inStartPosition);
 
   @override
   String toString() =>
-      'FramingEvent(t: $emittedAtMs, person: $personDetected, valid: $isValid, missing: $missingPoints, side: $measuredSide)';
+      'FramingEvent(t: $emittedAtMs, person: $personDetected, valid: $isValid, missing: $missingPoints, side: $measuredSide, startPosition: $inStartPosition)';
 }
 
 /// `phase`, on each change of the repetition's phase during a set (DE-01): one event per phase
