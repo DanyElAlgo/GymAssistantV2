@@ -60,6 +60,15 @@ tasks.register<JavaExec>("setFrameRates") {
     mainClass.set("io.github.danyelalgo.gymassistant.analysis.tools.SetFrameRatesKt")
 }
 
+// What the lat pulldown's posture rules measure in each repetition, to read thresholds off (SCRUM-68).
+// Usage: ./gradlew :analysis-core:postureMeasures --args="<rules version> <recording or directory>..."
+tasks.register<JavaExec>("postureMeasures") {
+    description = "Prints the wrist's position behind the ear and the trunk's lean in each lat pulldown repetition."
+    classpath = tools.runtimeClasspath
+    mainClass.set("io.github.danyelalgo.gymassistant.analysis.tools.PostureMeasuresMainKt")
+    systemProperty("rulesDir", rulesDir)
+}
+
 // The latency of research-build recordings from a logcat saved during the sets, for RNF-01; see docs/phone-measurement.md.
 // Usage: ./gradlew :analysis-core:setLatencies --args="<logcat file> <recording or directory>..."
 tasks.register<JavaExec>("setLatencies") {

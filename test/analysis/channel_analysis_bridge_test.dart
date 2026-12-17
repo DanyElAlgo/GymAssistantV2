@@ -98,16 +98,27 @@ void main() {
     ]);
   });
 
-  test('repetition events arrive typed, with their errors by code and their angle range in degrees', () async {
+  test('repetition events arrive typed, with their errors by code and offset and their angle range in degrees', () async {
     emit([
-      {'type': 'repetition', 't': 1700000000300, 'number': 1, 'duration_ms': 1850, 'is_correct': true, 'errors': <Object?>[], 'min_angle': 61.5, 'max_angle': 126.0},
+      {
+        'type': 'repetition',
+        't': 1700000000300,
+        'number': 1,
+        'duration_ms': 1850,
+        'is_correct': true,
+        'errors': <Object?>[],
+        'error_offsets_ms': <Object?>[],
+        'min_angle': 61.5,
+        'max_angle': 126.0,
+      },
       {
         'type': 'repetition',
         't': 1700000005300,
         'number': 2,
         'duration_ms': 2100,
         'is_correct': false,
-        'errors': ['LPD_TORSO_SWING', 'LPD_BEHIND_NECK'],
+        'errors': ['LPD_TORSO_SWING', 'LPD_GRIP_WIDTH', 'LPD_BEHIND_NECK'],
+        'error_offsets_ms': [700, 900, 2100],
         'min_angle': 40,
         'max_angle': 128.25,
       },
@@ -122,10 +133,30 @@ void main() {
         number: 2,
         durationMs: 2100,
         isCorrect: false,
-        errors: [ErrorCode.lpdTorsoSwing, ErrorCode.lpdBehindNeck],
+        // An error this version doesn't know is left out, with its offset.
+        errors: [
+          DetectedError(ErrorCode.lpdTorsoSwing, offsetMs: 700),
+          DetectedError(ErrorCode.lpdBehindNeck, offsetMs: 2100),
+        ],
         minAngle: 40,
         maxAngle: 128.25,
       ),
+    ]);
+  });
+
+  test('error events arrive typed, with their priority and the capture time of the frame that confirmed them',
+      () async {
+    emit([
+      {'type': 'error', 't': 1700000000450, 'error_code': 'LPD_BEHIND_NECK', 'priority': 1, 'captured_at_ms': 1700000000380},
+      {'type': 'error', 't': 1700000000460, 'error_code': 'LPD_GRIP_WIDTH', 'priority': 2, 'captured_at_ms': 1700000000390},
+      {'type': 'error', 't': 1700000002450, 'error_code': 'LPD_TORSO_SWING', 'priority': 2, 'captured_at_ms': 1700000002390},
+    ]);
+
+    final received = await ChannelAnalysisBridge().events.toList();
+
+    expect(received, const [
+      ErrorEvent(emittedAtMs: 1700000000450, errorCode: ErrorCode.lpdBehindNeck, priority: 1, capturedAtMs: 1700000000380),
+      ErrorEvent(emittedAtMs: 1700000002450, errorCode: ErrorCode.lpdTorsoSwing, priority: 2, capturedAtMs: 1700000002390),
     ]);
   });
 

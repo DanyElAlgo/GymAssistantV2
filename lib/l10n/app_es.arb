@@ -304,5 +304,125 @@
   "researchExportFailed": "No se pudieron exportar las grabaciones.",
   "@researchExportFailed": {
     "description": "Research settings: the share sheet could not open."
+  },
+  "setEndTitle": "Serie terminada",
+  "@setEndTitle": {
+    "description": "Title of P10, shown when a set ends."
+  },
+  "setEndRepetitions": "{count, plural, =1{1 repetición} other{{count} repeticiones}}",
+  "@setEndRepetitions": {
+    "description": "P10 set summary: the set's total repetitions (HU-17).",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "setEndCorrect": "{share} correctas",
+  "@setEndCorrect": {
+    "description": "P10 set summary: the share of repetitions without detected errors (HU-17).",
+    "placeholders": {
+      "share": {
+        "type": "double",
+        "format": "percentPattern"
+      }
+    }
+  },
+  "setEndMostFrequentError": "Error más frecuente: {error}",
+  "@setEndMostFrequentError": {
+    "description": "P10 set summary: the set's most frequent posture error, named in lowercase (HU-17).",
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "errorLpKneeLockout": "bloqueo de rodilla",
+  "@errorLpKneeLockout": {
+    "description": "Name of the posture error LP_KNEE_LOCKOUT (Marco Teórico §2.5), in lowercase to read inside a sentence."
+  },
+  "errorLpKneeValgus": "colapso en valgo",
+  "@errorLpKneeValgus": {
+    "description": "Name of the posture error LP_KNEE_VALGUS (Marco Teórico §2.5), in lowercase to read inside a sentence."
+  },
+  "errorLpFootRotation": "rotación del pie",
+  "@errorLpFootRotation": {
+    "description": "Name of the posture error LP_FOOT_ROTATION (Marco Teórico §2.5), in lowercase to read inside a sentence."
+  },
+  "errorLpdBehindNeck": "barra tras la nuca",
+  "@errorLpdBehindNeck": {
+    "description": "Name of the posture error LPD_BEHIND_NECK (Marco Teórico §2.5), in lowercase to read inside a sentence."
+  },
+  "errorLpdTorsoSwing": "balanceo del tronco",
+  "@errorLpdTorsoSwing": {
+    "description": "Name of the posture error LPD_TORSO_SWING (Marco Teórico §2.5), in lowercase to read inside a sentence."
+  },
+  "errorLeEndRangeMomentum": "impulso en el tramo final",
+  "@errorLeEndRangeMomentum": {
+    "description": "Name of the posture error LE_END_RANGE_MOMENTUM (Marco Teórico §2.5), in lowercase to read inside a sentence."
+  },
+  "errorLeHipLift": "elevación de cadera",
+  "@errorLeHipLift": {
+    "description": "Name of the posture error LE_HIP_LIFT (Marco Teórico §2.5), in lowercase to read inside a sentence."
+  },
+  "setEndWeight": "Peso usado (kg)",
+  "@setEndWeight": {
+    "description": "P10, label of the weight field, in kilograms with one decimal (HU-18)."
+  },
+  "setEndWeightRequired": "Ingresa el peso",
+  "@setEndWeightRequired": {
+    "description": "P10, shown when the user saves without a weight (HU-18)."
+  },
+  "setEndRir": "Repeticiones en reserva (RIR)",
+  "@setEndRir": {
+    "description": "P10, label of the RIR options, 0 to 10 (HU-18)."
+  },
+  "setEndRirRequired": "Elige el RIR",
+  "@setEndRirRequired": {
+    "description": "P10, shown when the user saves without choosing the RIR."
+  },
+  "setEndDiscomfort": "Molestia (0 a 10), opcional",
+  "@setEndDiscomfort": {
+    "description": "P10, label of the optional discomfort options; none is chosen by default (RF-27)."
+  },
+  "setEndSave": "Guardar",
+  "@setEndSave": {
+    "description": "P10 button that records the weight, RIR and discomfort and closes the set."
+  },
+  "discardSetTitle": "¿Descartar la serie?",
+  "@discardSetTitle": {
+    "description": "Dialog shown when the user goes back from P09 during a set (Diseño §10.3, RNF-06)."
+  },
+  "discardSetBody": "Se borrarán las repeticiones de esta serie.",
+  "@discardSetBody": {
+    "description": "Body of the discard dialog on P09."
+  },
+  "discardSetKeepTraining": "Seguir entrenando",
+  "@discardSetKeepTraining": {
+    "description": "Discard dialog on P09: closes the dialog and the set goes on."
+  },
+  "discardSetConfirm": "Descartar",
+  "@discardSetConfirm": {
+    "description": "Deletes the set and its repetitions, on P09's discard dialog and in the interrupted set dialog."
+  },
+  "interruptedSetTitle": "Serie interrumpida",
+  "@interruptedSetTitle": {
+    "description": "Dialog shown when the app opens with a set left open by an unexpected close (RNF-06)."
+  },
+  "interruptedSetBody": "La app se cerró durante una serie de {exercise}. {count, plural, =1{Quedó guardada 1 repetición.} other{Quedaron guardadas {count} repeticiones.}} Puedes cerrarla con lo registrado o descartarla.",
+  "@interruptedSetBody": {
+    "description": "Body of the interrupted set dialog: the set's exercise and how many repetitions were saved. Resuming the set is not offered.",
+    "placeholders": {
+      "exercise": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "interruptedSetClose": "Cerrar la serie",
+  "@interruptedSetClose": {
+    "description": "Interrupted set dialog: opens P10 to close the set with the repetitions recorded."
   }
 }

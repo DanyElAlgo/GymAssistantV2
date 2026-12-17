@@ -110,3 +110,34 @@ internal fun poseWithAngle(t: Long, exercise: Exercise, degrees: Double): Pose {
 }
 
 private const val SEGMENT_PX = 96.0
+
+/**
+ * A lat pulldown pose at [t] ms facing right, whose elbow measures [elbow] degrees as in
+ * [poseWithAngle], with the ear [wristBehindEar] trunk lengths in front of the wrist (negative:
+ * the wrist is in front of the ear) and the nose ahead of the ear, and the trunk, hip to
+ * shoulder, [TRUNK_PX] long and leaning [lean] degrees from the vertical (positive: the shoulder
+ * right of the hip, towards the face).
+ */
+internal fun latPulldownPose(t: Long, elbow: Double, wristBehindEar: Double = -0.3, lean: Double = 0.0): Pose {
+    val radians = Math.toRadians(elbow)
+    val shoulderX = 0.5 * FRAME_WIDTH
+    val shoulderY = 0.25 * FRAME_HEIGHT
+    val wristX = shoulderX + SEGMENT_PX * sin(radians)
+    val wristY = 0.4 * FRAME_HEIGHT - SEGMENT_PX * cos(radians)
+    val earX = wristX + wristBehindEar * TRUNK_PX
+    val leanRadians = Math.toRadians(lean)
+    fun normalised(x: Double, y: Double) = (x / FRAME_WIDTH).toFloat() to (y / FRAME_HEIGHT).toFloat()
+    return pose(
+        t,
+        at = mapOf(
+            BodyPoint.SHOULDER to normalised(shoulderX, shoulderY),
+            BodyPoint.ELBOW to normalised(shoulderX, 0.4 * FRAME_HEIGHT),
+            BodyPoint.WRIST to normalised(wristX, wristY),
+            BodyPoint.EAR to normalised(earX, 0.1 * FRAME_HEIGHT),
+            BodyPoint.NOSE to normalised(earX + 20, 0.1 * FRAME_HEIGHT),
+            BodyPoint.HIP to normalised(shoulderX - TRUNK_PX * sin(leanRadians), shoulderY + TRUNK_PX * cos(leanRadians)),
+        ),
+    )
+}
+
+internal const val TRUNK_PX = 160.0

@@ -217,16 +217,32 @@ internal fun assertRepetitions(expected: List<Repetition>, actual: List<Repetiti
 }
 
 /**
- * A set of [exercise], fed one frame every 50 ms. Framing is valid from the first frame and the
- * filter passes the angle through, so each frame's primary angle is the one asked for.
+ * A set of [exercise] analysed with [rules], fed one frame every [frameMs]. Framing is valid from
+ * the first frame and the filter passes every point through, so each frame's primary angle is
+ * the one asked for. A lat pulldown's frames are [latPulldownPose]s with the current
+ * [wristBehindEar] and [lean].
  */
-internal class SyntheticSet(private val exercise: Exercise = Exercise.LAT_PULLDOWN) {
+internal class SyntheticSet(
+    private val exercise: Exercise = Exercise.LAT_PULLDOWN,
+    rules: List<PostureRule> = emptyList(),
+    private val frameMs: Long = 50,
+) {
     private val analyzer = PoseAnalyzer(
-        config(exercise).copy(minValidFramingMs = 0, filter = OneEuroParameters(minCutoffHz = 1e9, beta = 0.0, dCutoffHz = 1.0)),
+        config(exercise).copy(
+            requiredPoints = config(exercise).requiredPoints + rules.flatMap { it.points }.filterNot { it in config(exercise).requiredPoints }.distinct(),
+            minValidFramingMs = 0,
+            filter = OneEuroParameters(minCutoffHz = 1e9, beta = 0.0, dCutoffHz = 1.0),
+            rules = rules,
+        ),
     )
+    var wristBehindEar = -0.3
+    var lean = 0.0
     private var t = 0L
     private var angle = 0.0
     val frames = mutableListOf<FrameAnalysis>()
+
+    /** Each frame's timestamp, in the order of [frames]. */
+    private val frameTimes = mutableListOf<Long>()
 
     /** Starts the set, then holds [at] degrees for [holdMs]. */
     fun start(at: Double, holdMs: Long = 0): SyntheticSet {
@@ -242,7 +258,11 @@ internal class SyntheticSet(private val exercise: Exercise = Exercise.LAT_PULLDO
     /** One frame at [degrees]. */
     fun frame(degrees: Double): FrameAnalysis {
         angle = degrees
-        return analyzer.analyze(poseWithAngle(t, exercise, degrees)).also { record(it) }
+        val pose = when (exercise) {
+            Exercise.LAT_PULLDOWN -> latPulldownPose(t, degrees, wristBehindEar, lean)
+            else -> poseWithAngle(t, exercise, degrees)
+        }
+        return analyzer.analyze(pose).also { record(it) }
     }
 
     /** Frames 5° apart from the current angle to [degrees], which the last one is exactly. */
@@ -257,10 +277,10 @@ internal class SyntheticSet(private val exercise: Exercise = Exercise.LAT_PULLDO
     }
 
     /** Frames at the current angle for [ms]. */
-    fun hold(ms: Long) = repeat((ms / FRAME_MS).toInt()) { frame(angle) }
+    fun hold(ms: Long) = repeat((ms / frameMs).toInt()) { frame(angle) }
 
     /** Frames without a person for [ms]. */
-    fun lose(ms: Long) = repeat((ms / FRAME_MS).toInt()) { record(analyzer.analyze(null, timestampMs = t)) }
+    fun lose(ms: Long) = repeat((ms / frameMs).toInt()) { record(analyzer.analyze(null, timestampMs = t)) }
 
     /** The phases the set went through, each once per stay. */
     val phases: List<Phase>
@@ -269,12 +289,20 @@ internal class SyntheticSet(private val exercise: Exercise = Exercise.LAT_PULLDO
     val repetitions: List<Repetition>
         get() = frames.mapNotNull { it.repetition }
 
+    /** The time of the next frame. */
+    val nextFrameMs: Long get() = t
+
+    /** Every posture error confirmed, with the timestamp of the frame that confirmed it. */
+    val confirmations: List<Pair<Long, ConfirmedError>>
+        get() = frames.zip(frameTimes).flatMap { (frame, time) -> frame.confirmedErrors.map { time to it } }
+
+    /** The timestamps of the frames that began a repetition, leaving the start band. */
+    val repetitionStartMs: List<Long>
+        get() = frames.zip(frameTimes).filter { (frame, _) -> Phase.OUTWARD in frame.phasesEntered }.map { it.second }
+
     private fun record(result: FrameAnalysis) {
         frames += result
-        t += FRAME_MS
-    }
-
-    private companion object {
-        const val FRAME_MS = 50L
+        frameTimes += t
+        t += frameMs
     }
 }

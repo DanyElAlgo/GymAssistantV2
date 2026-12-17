@@ -133,11 +133,12 @@ class AnalysisController(
 
     /**
      * Diseño §11.4 `startSet`: fixes the measured side until [stopSet] (ADR-0012), starts counting
-     * repetitions, which emits `phase` and `repetition` (DE-01), and keeps the camera running
-     * while P09 takes over from P08 (see [detach]). The set goes on with the
-     * framing check P08 started when it is for the same exercise and rules, so the side chosen
-     * there is the one measured; otherwise it starts its own. Fails like [checkFraming]. F1 has
-     * no alerts yet, so silent mode changes nothing.
+     * repetitions and applying the exercise's posture rules, which emits `phase`, `error` and
+     * `repetition` (DE-01), and keeps the camera running while P09 takes over from P08 (see
+     * [detach]). The set goes on with the framing check P08 started when it is for the same
+     * exercise and rules, so the side chosen there is the one measured; otherwise it starts its
+     * own. Fails like [checkFraming]. Errors are detected and emitted the same in silent mode:
+     * Dart decides what to show (ADR-0007).
      *
      * In the research build, the set's landmark recording starts here, with its beep (ADR-0013).
      */
@@ -234,24 +235,29 @@ class AnalysisController(
 
         if (session == null || result == null) return
         // The angle changes every frame; framing is reported only when it changes.
-        val framingResult = result.copy(primaryAngle = null, phase = null, phasesEntered = emptyList(), repetition = null)
+        val framingResult = result.copy(primaryAngle = null, phase = null, phasesEntered = emptyList(), confirmedErrors = emptyList(), repetition = null)
         if (framingResult != session.lastResult) {
             session.lastResult = framingResult
             // A session replaced or released meanwhile no longer speaks for P08 or P09.
             mainHandler.post { if (this.session === session) emitter.emitFraming(framingResult) }
         }
-        if (inSet) emitRepetitionEvents(session, result)
+        if (inSet) emitRepetitionEvents(session, result, capturedAtMs, clock)
     }
 
-    // On MediaPipe's thread: `phase` for each phase the frame entered, then `repetition` if it closed one.
-    private fun emitRepetitionEvents(session: AnalysisSession, result: FrameAnalysis) {
+    // On MediaPipe's thread: `phase` for each phase the frame entered, `error` for each error it
+    // confirmed, then `repetition` if it closed one, whose errors may include those just sent.
+    private fun emitRepetitionEvents(session: AnalysisSession, result: FrameAnalysis, capturedAtMs: Long, clock: () -> Long) {
         val phases = result.phasesEntered
+        val errors = result.confirmedErrors
         val repetition = result.repetition
-        if (phases.isEmpty() && repetition == null) return
+        if (phases.isEmpty() && errors.isEmpty() && repetition == null) return
+        // The capture time on the wall clock of the events' `t`, for the alert latency (RNF-01).
+        val capturedAtWallMs = System.currentTimeMillis() - (clock() - capturedAtMs)
         // A set stopped meanwhile no longer speaks for P09.
         mainHandler.post {
             if (activeSet !== session) return@post
             phases.forEach(emitter::emitPhase)
+            errors.forEach { emitter.emitError(it, capturedAtWallMs) }
             repetition?.let(emitter::emitRepetition)
         }
     }

@@ -7,16 +7,47 @@ import '../l10n/app_localizations.dart';
 import '../preferences/preferences_service.dart';
 import '../research/research_build.dart';
 import '../routing/app_router.dart';
+import '../workout/workout_service.dart';
 import 'exercise.dart';
 import 'exercise_presentation.dart';
 
 /// P06, Elegir ejercicio. The silent mode switch arrives in F2 (HU-20). In the research build,
 /// the app bar also opens the research settings (ADR-0013).
-class ChooseExerciseScreen extends ConsumerWidget {
+///
+/// The app opens here, so this is where a set left open by an unexpected close is offered to
+/// be closed on P10 or discarded (RNF-06, Diseño §10.2).
+class ChooseExerciseScreen extends ConsumerStatefulWidget {
   const ChooseExerciseScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChooseExerciseScreen> createState() => _ChooseExerciseScreenState();
+}
+
+class _ChooseExerciseScreenState extends ConsumerState<ChooseExerciseScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _offerInterruptedSet();
+  }
+
+  Future<void> _offerInterruptedSet() async {
+    final workout = ref.read(workoutServiceProvider);
+    final interrupted = await workout.interruptedSet();
+    if (interrupted == null || !mounted) return;
+    final close = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => _InterruptedSetDialog(interrupted),
+    );
+    if (close == true) {
+      if (mounted) context.go(AppRoutes.setEnd(interrupted.id));
+    } else {
+      await workout.discardInterruptedSet(interrupted.id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
@@ -34,6 +65,30 @@ class ChooseExerciseScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         children: [
           for (final exercise in Exercise.values) _ExerciseOption(exercise: exercise),
+        ],
+      ),
+    );
+  }
+}
+
+/// Close the interrupted set on P10 (pops true) or discard it (pops false). Only a choice
+/// closes it, and resuming the set is not offered.
+class _InterruptedSetDialog extends StatelessWidget {
+  const _InterruptedSetDialog(this.interrupted);
+
+  final EndedSet interrupted;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return PopScope(
+      canPop: false,
+      child: AlertDialog(
+        title: Text(l10n.interruptedSetTitle),
+        content: Text(l10n.interruptedSetBody(interrupted.exercise.localizedName(l10n), interrupted.totalRepetitions)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(l10n.discardSetConfirm)),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.interruptedSetClose)),
         ],
       ),
     );

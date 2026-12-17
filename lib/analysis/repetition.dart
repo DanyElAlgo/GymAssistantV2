@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// A phase of the repetition state machine (DE-01), as the `phase` event names it. Mirrors
 /// Kotlin's `Phase`.
 enum Phase {
@@ -50,4 +52,23 @@ enum ErrorCode {
     }
     return null;
   }
+}
+
+/// A posture error confirmed during a repetition (GLOSSARY, detected error): [offsetMs] after
+/// the repetition began. Mirrors Kotlin's `DetectedError`.
+@immutable
+class DetectedError {
+  const DetectedError(this.errorCode, {required this.offsetMs});
+
+  final ErrorCode errorCode;
+  final int offsetMs;
+
+  @override
+  bool operator ==(Object other) => other is DetectedError && other.errorCode == errorCode && other.offsetMs == offsetMs;
+
+  @override
+  int get hashCode => Object.hash(errorCode, offsetMs);
+
+  @override
+  String toString() => 'DetectedError(${errorCode.code}, offset_ms: $offsetMs)';
 }

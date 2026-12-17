@@ -22,6 +22,9 @@ import kotlinx.serialization.json.longOrNull
  * with the limb straight: the start position is [startBand], the turnaround is at or past [limit],
  * and an angle must cross a threshold by [hysteresis] to leave the band or the turnaround. A
  * framing loss of up to [maxLostFramingMs] keeps the repetition in progress.
+ *
+ * [rules] are the exercise's posture rules, in the rules file's order, which breaks ties between
+ * equally frequent errors in the set summary.
  */
 data class ExerciseConfig(
     val version: String,
@@ -34,6 +37,7 @@ data class ExerciseConfig(
     val limit: Double,
     val hysteresis: Double,
     val maxLostFramingMs: Long,
+    val rules: List<PostureRule> = emptyList(),
 ) {
     /** Which way the primary angle moves away from the start: towards the limit. */
     val direction: MovementDirection
@@ -66,10 +70,17 @@ class InvalidRulesException(message: String) : Exception(message)
  * Every field is required and none may be `null`, since every version has concrete values
  * (ADR-0006). Each exercise must appear exactly once, and unknown exercises or body points are
  * rejected. Every angle is a joint angle from 0° to 180°; the limit must lie outside the start
- * band, which gives the movement its direction. Each exercise lists its posture rules, and until
- * this version can apply one the list must be empty: a rule would otherwise be read and silently
- * not measured. Fields the format does not define are ignored, among them the `feedback` block,
- * which ADR-0006 leaves to Dart. An invalid file is refused, never replaced by other values.
+ * band, which gives the movement its direction. Fields the format does not define are ignored,
+ * among them the `feedback` block, which ADR-0006 leaves to Dart. An invalid file is refused,
+ * never replaced by other values.
+ *
+ * Each exercise lists its posture rules, each with its `error_code`, its `kind` (`frame` or
+ * `repetition`), its `priority` (1 the highest), the `phases` it applies to, its `thresholds`
+ * by name and, a frame rule only, its `persistence_ms`. The error code fixes what a rule
+ * measures, so its kind and threshold names must be the ones the code measures, and only rules
+ * this version can apply are accepted: a rule would otherwise be read and silently not measured.
+ * An exercise requires every body point of its primary angle and of its rules, so framing never
+ * lets a repetition pass for not seeing what a rule measures.
  */
 object RulesLoader {
 
@@ -116,7 +127,13 @@ object RulesLoader {
             if (hysteresis <= 0) throw InvalidRulesException("The hysteresis of $code must be positive")
             val maxLostFramingMs = entry.integer("max_lost_framing_ms")
             if (maxLostFramingMs < 0) throw InvalidRulesException("max_lost_framing_ms of $code must not be negative")
-            if (entry.array("rules").isNotEmpty()) throw InvalidRulesException("$code has posture rules this version cannot apply")
+            val rules = entry.array("rules").map { rule -> parseRule(rule.asObject("a posture rule of $code"), exercise) }
+            rules.groupBy { it.errorCode }.filterValues { it.size > 1 }.keys.firstOrNull()?.let { error ->
+                throw InvalidRulesException("${error.code} appears twice in $code")
+            }
+            val measured = exercise.primaryAngle.let { setOf(it.start, it.vertex, it.end) } + rules.flatMap { it.points }
+            val unseen = measured - points.toSet()
+            if (unseen.isNotEmpty()) throw InvalidRulesException("$code measures body points it does not require: ${unseen.joinToString { it.code }}")
             exercises[exercise] = ExerciseConfig(
                 version = version,
                 exercise = exercise,
@@ -128,11 +145,74 @@ object RulesLoader {
                 limit = limit,
                 hysteresis = hysteresis,
                 maxLostFramingMs = maxLostFramingMs,
+                rules = rules,
             )
         }
         val absent = Exercise.entries - exercises.keys
         if (absent.isNotEmpty()) throw InvalidRulesException("Missing exercises: ${absent.joinToString { it.code }}")
         return Rules(version, exercises)
+    }
+
+    /** One posture rule of [exercise]; see [parse] for its fields. */
+    private fun parseRule(entry: JsonObject, exercise: Exercise): PostureRule {
+        val code = entry.string("error_code")
+        val errorCode = ErrorCode.entries.firstOrNull { it.code == code } ?: throw InvalidRulesException("Unknown error code $code")
+        if (errorCode.exercise != exercise) throw InvalidRulesException("$code is not a rule of ${exercise.code}")
+        val kindCode = entry.string("kind")
+        val kind = RuleKind.fromCode(kindCode) ?: throw InvalidRulesException("Unknown kind $kindCode of $code")
+        val priority = entry.integer("priority")
+        if (priority < 1) throw InvalidRulesException("The priority of $code must be 1 or more")
+        val phases = entry.array("phases").map { phase ->
+            val name = phase.asString("a phase of $code")
+            Phase.entries.firstOrNull { it.code == name }?.takeIf { it != Phase.IDLE }
+                ?: throw InvalidRulesException("$name is not a phase of the repetition, in $code")
+        }.toSet()
+        if (phases.isEmpty()) throw InvalidRulesException("$code applies to no phase")
+        val thresholds = Thresholds(entry.obj("thresholds"), code)
+        val persistenceMs = when (kind) {
+            RuleKind.FRAME -> entry.integer("persistence_ms").also {
+                if (it < 0) throw InvalidRulesException("The persistence of $code must not be negative")
+            }
+            RuleKind.REPETITION -> {
+                if ("persistence_ms" in entry) throw InvalidRulesException("$code is a repetition rule, without persistence")
+                null
+            }
+        }
+
+        val rule = when (errorCode) {
+            ErrorCode.LPD_BEHIND_NECK -> BarBehindNeckRule(
+                priority = priority.toInt(),
+                phases = phases,
+                persistenceMs = persistenceMs ?: throw InvalidRulesException("$code is a frame rule"),
+                wristBehindEar = thresholds.number("wrist_behind_ear"),
+            )
+            ErrorCode.LPD_TORSO_SWING -> TorsoSwingRule(
+                priority = priority.toInt(),
+                phases = phases,
+                maxLean = thresholds.number("max_lean").also {
+                    if (it !in 0.0..90.0) throw InvalidRulesException("max_lean of $code must be a lean from the vertical, from 0 to 90 degrees")
+                },
+                maxLeanChange = thresholds.number("max_lean_change").also {
+                    if (it < 0) throw InvalidRulesException("max_lean_change of $code must not be negative")
+                },
+            )
+            else -> throw InvalidRulesException("$code is a posture rule this version cannot apply")
+        }
+        if (rule.kind != kind) throw InvalidRulesException("$code is a ${rule.kind.code} rule, not a $kindCode rule")
+        thresholds.requireAllRead()
+        return rule
+    }
+
+    /** A rule's `thresholds` object, every one of which the rule must read. */
+    private class Thresholds(private val entry: JsonObject, private val code: String) {
+        private val read = mutableSetOf<String>()
+
+        fun number(name: String): Double = entry.number(name).also { read += name }
+
+        fun requireAllRead() {
+            val unused = entry.keys - read
+            if (unused.isNotEmpty()) throw InvalidRulesException("$code has thresholds it does not use: ${unused.joinToString()}")
+        }
     }
 
     private fun JsonObject.field(name: String): JsonElement {

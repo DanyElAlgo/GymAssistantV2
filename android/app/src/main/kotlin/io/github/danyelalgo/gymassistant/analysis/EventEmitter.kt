@@ -45,7 +45,11 @@ class EventEmitter : EventChannel.StreamHandler {
         emit("phase", mapOf("phase" to phase.code))
     }
 
-    /** `repetition`, as each one closes: its number from 1, duration, errors and angle range in degrees. */
+    /**
+     * `repetition`, as each one closes: its number from 1, duration, errors and angle range in
+     * degrees. `errors` are its distinct error codes in the order they were first confirmed, and
+     * `error_offsets_ms`, one per error, when each was confirmed after the repetition began.
+     */
     fun emitRepetition(repetition: Repetition) {
         emit(
             "repetition",
@@ -53,11 +57,21 @@ class EventEmitter : EventChannel.StreamHandler {
                 "number" to repetition.number,
                 "duration_ms" to repetition.durationMs,
                 "is_correct" to repetition.isCorrect,
-                "errors" to repetition.errors.map { it.code },
+                "errors" to repetition.errors.map { it.errorCode.code },
+                "error_offsets_ms" to repetition.errors.map { it.offsetMs },
                 "min_angle" to repetition.minAngle,
                 "max_angle" to repetition.maxAngle,
             ),
         )
+    }
+
+    /**
+     * `error`, as each posture error is confirmed during a set, in silent mode too: its code, its
+     * priority (1 the highest), and [capturedAtMs], when the frame that confirmed it was captured,
+     * in wall-clock milliseconds like `t`, so Dart can time the alert latency from it.
+     */
+    fun emitError(error: ConfirmedError, capturedAtMs: Long) {
+        emit("error", mapOf("error_code" to error.errorCode.code, "priority" to error.priority, "captured_at_ms" to capturedAtMs))
     }
 
     private fun emit(type: String, fields: Map<String, Any?>) {

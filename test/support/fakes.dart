@@ -101,6 +101,15 @@ class _FakeCameraViewState extends State<_FakeCameraView> {
   Widget build(BuildContext context) => const SizedBox.expand(key: FakeAnalysisBridge.cameraViewKey);
 }
 
+/// The wall clock, in milliseconds since the epoch, which the test sets and moves on.
+class FakeClock {
+  FakeClock(this.nowMs);
+
+  int nowMs;
+
+  int call() => nowMs;
+}
+
 /// A [CameraPermission] whose answers the test sets.
 class FakeCameraPermission implements CameraPermission {
   FakeCameraPermission({this.current = CameraPermissionStatus.granted, this.answer = CameraPermissionStatus.granted});

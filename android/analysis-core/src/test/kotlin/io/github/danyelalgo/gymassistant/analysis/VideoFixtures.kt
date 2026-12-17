@@ -14,14 +14,20 @@ import java.util.zip.GZIPInputStream
 // The landmark recordings made by the desktop video tool from the author's videos (ADR-0014),
 // in test resources under recordings/, and the ground truth of their manifest.
 
-/** One video's manifest entry. [errorListCount] is how many per-repetition error lists it has. */
+/**
+ * One video's manifest entry. [errorsByRepetition] has the error codes of each expected
+ * repetition, in order; [errorListCount] is how many lists it has.
+ */
 internal class VideoFixture(json: JsonObject) {
     val file = json.getValue("file").jsonPrimitive.content
     val exercise = Exercise.fromCode(json.getValue("exercise").jsonPrimitive.content)!!
     val cameraPosition = CameraPosition.fromCode(json.getValue("camera_position").jsonPrimitive.content)!!
     val personPresent = json.getValue("person_present").jsonPrimitive.boolean
     val expectedRepetitions = json.getValue("expected_repetitions").jsonPrimitive.int
-    val errorListCount = json.getValue("errors_by_repetition").jsonArray.size
+    val errorsByRepetition: List<List<ErrorCode>> = json.getValue("errors_by_repetition").jsonArray.map { errors ->
+        errors.jsonArray.map { code -> ErrorCode.valueOf(code.jsonPrimitive.content) }
+    }
+    val errorListCount = errorsByRepetition.size
 
     /** The recording, as committed. */
     fun read(): LandmarkRecording = readRecording(file)

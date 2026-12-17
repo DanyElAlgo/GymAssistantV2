@@ -54,7 +54,7 @@ class PoseAnalyzerTest {
 
     @Test
     fun `the nose's single landmark is seen with either measured side`() {
-        val headAndArm = config.copy(requiredPoints = listOf(BodyPoint.NOSE, BodyPoint.EAR, BodyPoint.SHOULDER))
+        val headAndArm = config.copy(requiredPoints = listOf(BodyPoint.NOSE, BodyPoint.EAR, BodyPoint.SHOULDER, BodyPoint.ELBOW, BodyPoint.WRIST))
 
         val leftOnly = PoseAnalyzer(headAndArm).analyzeAll(
             everyTenthOfASecond(0L..2_000L) { t -> pose(t, hidden = setOf(BodyPoint.EAR to Side.RIGHT)) },
@@ -69,7 +69,7 @@ class PoseAnalyzerTest {
 
     @Test
     fun `a nose out of sight is missing whichever side is looked at`() {
-        val headAndArm = config.copy(requiredPoints = listOf(BodyPoint.NOSE, BodyPoint.EAR, BodyPoint.SHOULDER))
+        val headAndArm = config.copy(requiredPoints = listOf(BodyPoint.NOSE, BodyPoint.EAR, BodyPoint.SHOULDER, BodyPoint.ELBOW, BodyPoint.WRIST))
 
         val result = PoseAnalyzer(headAndArm).analyze(pose(t = 0, hidden = setOf(BodyPoint.NOSE to Side.LEFT)))
 
