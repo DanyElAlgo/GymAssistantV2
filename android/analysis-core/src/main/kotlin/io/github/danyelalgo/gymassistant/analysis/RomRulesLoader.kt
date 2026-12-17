@@ -40,9 +40,13 @@ data class PlateauParameters(val toleranceDeg: Double, val minDurationMs: Long, 
  * [angle] names the joint angle's body points without a side (ADR-0012), and [facingPoints] the
  * two that give the direction the patient faces: the first lies ahead of the second. Framing
  * requires all of them on the measured side, each with visibility at least [minVisibility].
- * Coordinates are smoothed with the 1€ filter's [filter] parameters. [direction] is where the
- * movement takes the clinical angle: a flexion trial records the highest angle held, an
- * extension trial the lowest.
+ * Coordinates are smoothed with the 1€ filter's [filter] parameters.
+ *
+ * [direction] is where the movement takes the clinical angle, not the joint angle θ that
+ * training's [MovementDirection] describes for exercises: the clinical angle is 180° − θ, so the
+ * two move in opposite directions. Elbow flexion is [MovementDirection.INCREASING], since its
+ * trial records the highest clinical angle held; elbow extension is
+ * [MovementDirection.DECREASING], since its trial records the lowest.
  *
  * A trial may start once framing is valid and the phone level, within [maxTiltDeg] in pitch and
  * roll, for [readyHoldMs]. It fails without a plateau within [trialTimeoutMs], or with framing
@@ -81,7 +85,8 @@ class RomRules(val version: String, private val movements: Map<RomMovement, RomM
  * define are ignored. Each ROM movement must appear exactly once. A movement names three distinct
  * body points for its joint angle (`angle_points`: start, vertex, end) and two for the direction
  * the patient faces (`facing_points`: ahead, behind), its `convention`, of which only those built
- * are accepted, and its `direction`, `INCREASING` or `DECREASING`. An invalid file, or one that
+ * are accepted, and its `direction`, `INCREASING` or `DECREASING`, which is that of the clinical
+ * angle, opposite to the joint angle's (see [RomMovementConfig.direction]). An invalid file, or one that
  * declares another version than the one asked for, is refused with [InvalidRulesException], which
  * the channel reports as `INVALID_CONFIG`; it is never replaced by other values.
  */

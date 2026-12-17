@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 
 import '../training/exercise.dart';
 import 'analysis_event.dart';
+import 'body.dart';
+import 'rom.dart';
 
 /// The app's only way into the native analysis (Diseño §4.2, §11.4).
 ///
@@ -13,9 +15,11 @@ abstract interface class AnalysisBridge {
   /// [onCreated] runs once the native view exists, which [startCamera] requires.
   Widget cameraView({required VoidCallback onCreated});
 
-  /// Starts the front camera in the camera view. Throws [AnalysisException] with
-  /// [AnalysisErrorCode.cameraPermission] or [AnalysisErrorCode.cameraInUse].
-  Future<void> startCamera();
+  /// Starts [lens] in the camera view: the front camera for training, the rear one for ROM
+  /// measurement, whose preview and skeleton are not mirrored (ADR-0011, amended). Throws
+  /// [AnalysisException] with [AnalysisErrorCode.cameraPermission] or
+  /// [AnalysisErrorCode.cameraInUse].
+  Future<void> startCamera({CameraLens lens = CameraLens.front});
 
   /// Asks for `framing` events for [exercise], with the thresholds of [rulesVersion]. Throws
   /// [AnalysisException] with [AnalysisErrorCode.unknownExercise], or with
@@ -32,6 +36,16 @@ abstract interface class AnalysisBridge {
   /// counts, as a cross-check of the `repetition` events. Throws [AnalysisException] with
   /// [AnalysisErrorCode.noActiveSet] when no set is running.
   Future<SetSummary> stopSet();
+
+  /// Starts ROM mode (ADR-0016): from now until [stopRomMode], each frame is analysed for
+  /// [movement] on [side], the side the professional chose, with the ROM rules of
+  /// [romRulesVersion], and `framing` reports what is missing on that side. It ends the training
+  /// analysis, if any. Throws [AnalysisException] with [AnalysisErrorCode.unknownMovement], or with
+  /// [AnalysisErrorCode.invalidConfig] when that ROM rules file is missing or invalid.
+  Future<void> startRomMode({required RomMovement movement, required Side side, required String romRulesVersion});
+
+  /// Ends ROM mode, if on; the camera keeps running until [releaseCamera].
+  Future<void> stopRomMode();
 
   /// Stops the camera and frees the pose model.
   Future<void> releaseCamera();
@@ -50,6 +64,7 @@ enum AnalysisErrorCode {
   unknownExercise('UNKNOWN_EXERCISE'),
   invalidConfig('INVALID_CONFIG'),
   noActiveSet('NO_ACTIVE_SET'),
+  unknownMovement('UNKNOWN_MOVEMENT'),
 
   /// Any code outside the contract.
   unknown('');

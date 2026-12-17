@@ -1,8 +1,10 @@
 package io.github.danyelalgo.gymassistant.analysis
 
 import android.graphics.Bitmap
+import android.graphics.ImageFormat
 import android.hardware.camera2.CameraCharacteristics
 import android.os.SystemClock
+import android.util.Log
 import android.util.Range
 import android.util.Size
 import android.view.Surface
@@ -22,10 +24,27 @@ import java.util.concurrent.Executor
 import kotlin.math.roundToInt
 
 /**
- * CameraX capture from the front camera (ADR-0011): a mirrored 1280×720 preview for the user
- * and 640×480 frames at 30 fps for analysis, keeping only the latest frame. Each analysis frame
- * is scaled down to 480 on its long side, 360×480 upright, the size SCRUM-57 measured fastest
- * with Lite. The reference phone's front camera does not offer 480×360 itself (SCRUM-55).
+ * The camera a capture runs on (ADR-0011, amended): the front one for training, facing the user,
+ * and the rear one for ROM measurement, facing the patient while the professional reads the
+ * screen. [code] is its name on the channel.
+ */
+enum class CameraLens(val code: String) {
+    FRONT("front"),
+    REAR("rear");
+
+    companion object {
+        fun fromCode(code: String?): CameraLens? = entries.firstOrNull { it.code == code }
+    }
+}
+
+/**
+ * CameraX capture from [lens] (ADR-0011): a 1280×720 preview, mirrored by PreviewView for the
+ * front camera only, and 640×480 frames at 30 fps for analysis, keeping only the latest frame.
+ * Each analysis frame is scaled down to 480 on its long side, 360×480 upright, the size SCRUM-57
+ * measured fastest with Lite. The reference phone's front camera does not offer 480×360 itself
+ * (SCRUM-55). A camera without 640×480 gets the closest 4:3 size CameraX finds, scaled the same
+ * way; [start] logs the lens's 4:3 sizes and the one chosen, so the rear camera's can be read off
+ * the reference phone (SCRUM-87).
  *
  * Analysis frames arrive upright and unmirrored on [analysisExecutor], with their capture time
  * in milliseconds on [clockMs], and are never kept after `onFrame` returns (ADR-0005).
@@ -35,6 +54,11 @@ class CameraCapture(
     private val cameraProvider: ProcessCameraProvider,
     private val analysisExecutor: Executor,
 ) {
+    /** The camera running, or last run; front until [start] says otherwise. */
+    @Volatile
+    var lens: CameraLens = CameraLens.FRONT
+        private set
+
     /** The clock the camera stamps frames with, in milliseconds; known once started. */
     @Volatile
     var clockMs: () -> Long = SystemClock::uptimeMillis
@@ -51,7 +75,7 @@ class CameraCapture(
         get() = preview != null
 
     @OptIn(ExperimentalCamera2Interop::class)
-    fun start(owner: LifecycleOwner, previewView: PreviewView, onFrame: (frame: Bitmap, capturedAtMs: Long) -> Unit) {
+    fun start(owner: LifecycleOwner, previewView: PreviewView, lens: CameraLens, onFrame: (frame: Bitmap, capturedAtMs: Long) -> Unit) {
         // The view may not be on screen yet; P08 is fixed in portrait (SCRUM-45).
         val rotation = previewView.display?.rotation ?: Surface.ROTATION_0
         val preview = Preview.Builder()
@@ -72,7 +96,13 @@ class CameraCapture(
         }
 
         cameraProvider.unbindAll()
-        val camera = cameraProvider.bindToLifecycle(owner, CameraSelector.DEFAULT_FRONT_CAMERA, preview, analysis)
+        val selector = when (lens) {
+            CameraLens.FRONT -> CameraSelector.DEFAULT_FRONT_CAMERA
+            CameraLens.REAR -> CameraSelector.DEFAULT_BACK_CAMERA
+        }
+        val camera = cameraProvider.bindToLifecycle(owner, selector, preview, analysis)
+        this.lens = lens
+        logAnalysisSizes(Camera2CameraInfo.from(camera.cameraInfo), analysis)
 
         // Frames are stamped with the sensor's clock; latency must be measured on the same one.
         val timestampSource = Camera2CameraInfo.from(camera.cameraInfo)
@@ -103,6 +133,17 @@ class CameraCapture(
         preview = null
     }
 
+    /** Logs the 4:3 sizes [info]'s camera offers for analysis, and the size CameraX chose. */
+    @OptIn(ExperimentalCamera2Interop::class)
+    private fun logAnalysisSizes(info: Camera2CameraInfo, analysis: ImageAnalysis) {
+        val sizes = info.getCameraCharacteristic(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+            ?.getOutputSizes(ImageFormat.YUV_420_888)
+            ?.filter { it.width * 3 == it.height * 4 }
+            ?.sortedBy { it.width }
+            ?.joinToString { "${it.width}x${it.height}" }
+        Log.i(TAG, "camera lens=${lens.code} sizes_4_3=[${sizes.orEmpty()}] analysis=${analysis.resolutionInfo?.resolution}")
+    }
+
     /** This frame fitted to [ANALYSIS_LONG_SIDE] on its long side, keeping its aspect ratio. */
     private fun Bitmap.scaledForAnalysis(): Bitmap {
         val scale = ANALYSIS_LONG_SIDE.toFloat() / maxOf(width, height)
@@ -119,6 +160,8 @@ class CameraCapture(
         .build()
 
     companion object {
+        private const val TAG = "CameraCapture"
+
         /** The frame rate the camera is asked for, in both streams. */
         const val FRAME_RATE = 30
         private val PREVIEW_SIZE = Size(1280, 720)

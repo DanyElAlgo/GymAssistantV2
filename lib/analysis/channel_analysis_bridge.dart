@@ -6,6 +6,7 @@ import 'analysis_bridge.dart';
 import 'analysis_event.dart';
 import 'body.dart';
 import 'repetition.dart';
+import 'rom.dart';
 
 /// [AnalysisBridge] over the native channels of Diseño §11.4.
 class ChannelAnalysisBridge implements AnalysisBridge {
@@ -26,7 +27,7 @@ class ChannelAnalysisBridge implements AnalysisBridge {
       );
 
   @override
-  Future<void> startCamera() => _invoke('startCamera');
+  Future<void> startCamera({CameraLens lens = CameraLens.front}) => _invoke('startCamera', {'lens': lens.code});
 
   @override
   Future<void> checkFraming({required Exercise exercise, required String rulesVersion}) =>
@@ -41,6 +42,13 @@ class ChannelAnalysisBridge implements AnalysisBridge {
     final summary = await _invoke<Map<Object?, Object?>>('stopSet');
     return SetSummary(totalRepetitions: summary!['total_repetitions']! as int, correctRepetitions: summary['correct_repetitions']! as int);
   }
+
+  @override
+  Future<void> startRomMode({required RomMovement movement, required Side side, required String romRulesVersion}) =>
+      _invoke('startRomMode', {'movement': movement.code, 'side': side.code, 'romRulesVersion': romRulesVersion});
+
+  @override
+  Future<void> stopRomMode() => _invoke('stopRomMode');
 
   @override
   Future<void> releaseCamera() => _invoke('releaseCamera');

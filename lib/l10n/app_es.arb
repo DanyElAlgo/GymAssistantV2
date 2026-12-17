@@ -440,5 +440,77 @@
   "interruptedSetClose": "Cerrar la serie",
   "@interruptedSetClose": {
     "description": "Interrupted set dialog: opens P10 to close the set with the repetitions recorded."
+  },
+  "romAnalyzerEntry": "Analizador de ROM (prueba)",
+  "@romAnalyzerEntry": {
+    "description": "Research settings entry that opens the ROM analyser (ADR-0016); research build only."
+  },
+  "romAnalyzerEntryHint": "Mide la flexión y la extensión del codo con la cámara trasera.",
+  "@romAnalyzerEntryHint": {
+    "description": "Subtitle of the ROM analyser entry in the research settings."
+  },
+  "romSelectionTitle": "Analizador de ROM",
+  "@romSelectionTitle": {
+    "description": "Title of the ROM selection screen (minimal P27/P28)."
+  },
+  "romMovementLabel": "Movimiento",
+  "@romMovementLabel": {
+    "description": "ROM selection: heading of the ROM movement choice."
+  },
+  "romSideLabel": "Lado medido",
+  "@romSideLabel": {
+    "description": "ROM selection: heading of the measured side choice."
+  },
+  "romMovementElbowFlexion": "Flexión de codo",
+  "@romMovementElbowFlexion": {
+    "description": "The ROM movement ELBOW_FLEXION."
+  },
+  "romMovementElbowExtension": "Extensión de codo",
+  "@romMovementElbowExtension": {
+    "description": "The ROM movement ELBOW_EXTENSION."
+  },
+  "romArmLeft": "Brazo izquierdo",
+  "@romArmLeft": {
+    "description": "The patient's left arm, as the measured side."
+  },
+  "romArmRight": "Brazo derecho",
+  "@romArmRight": {
+    "description": "The patient's right arm, as the measured side."
+  },
+  "romGuideTitle": "Coloca el teléfono",
+  "@romGuideTitle": {
+    "description": "ROM selection: heading of the placement guide."
+  },
+  "romGuideRearCamera": "Se usa la cámara trasera: tú ves la pantalla y el paciente no.",
+  "@romGuideRearCamera": {
+    "description": "ROM placement guide: the rear camera (ADR-0011, amended)."
+  },
+  "romGuideSideView": "De lado al paciente, frente al brazo medido.",
+  "@romGuideSideView": {
+    "description": "ROM placement guide: a side view of the measured arm."
+  },
+  "romGuideElbowHeight": "A la altura del codo, en un trípode y en vertical.",
+  "@romGuideElbowHeight": {
+    "description": "ROM placement guide: height and tripod."
+  },
+  "romGuideClothing": "Con el brazo descubierto o con ropa ajustada.",
+  "@romGuideClothing": {
+    "description": "ROM placement guide: clothing, so the joints are seen."
+  },
+  "romOpenCamera": "Abrir cámara",
+  "@romOpenCamera": {
+    "description": "ROM selection button that opens the measurement screen."
+  },
+  "romCameraPermissionExplanation": "El analizador de ROM usa la cámara trasera para ver el brazo del paciente. Las imágenes se analizan en el teléfono y nunca se guardan ni se envían.",
+  "@romCameraPermissionExplanation": {
+    "description": "ROM measurement, shown before the system asks for the camera permission. Must keep the promise that images never leave the phone (RNF-07)."
+  },
+  "romNoPerson": "No veo al paciente.",
+  "@romNoPerson": {
+    "description": "ROM measurement, when the camera sees no person."
+  },
+  "romFramingValid": "Se ve todo el brazo",
+  "@romFramingValid": {
+    "description": "ROM measurement, when every body point of the measured side is seen."
   }
 }

@@ -60,6 +60,13 @@ class AnalysisController(
     // The session whose set is running, between startSet and stopSet; set on the main thread.
     @Volatile private var activeSet: AnalysisSession? = null
 
+    // The last ROM rules file read, on the main thread (ADR-0006, amended).
+    private var romRules: RomRules? = null
+
+    // ROM mode (ADR-0016), between startRomMode and stopRomMode; replaced on the main thread,
+    // used on MediaPipe's thread. It excludes the training session.
+    @Volatile private var romSession: RomSession? = null
+
     @Volatile private var analysisSize: Size? = null
     @Volatile private var lastFps: Double? = null
 
@@ -83,18 +90,23 @@ class AnalysisController(
     }
 
     /**
-     * Starts capture into the attached camera view; fails with a channel error code. When the
-     * camera is already running, as when P09 takes over from P08, the preview moves into the
-     * attached view, and the framing and its measured side carry on; CameraX reconfigures its
-     * streams, so a few frames may be skipped.
+     * Starts capture from [lens] into the attached camera view; fails with a channel error code.
+     * When the camera is already running on that lens, as when P09 takes over from P08, the
+     * preview moves into the attached view, and the framing and its measured side carry on;
+     * CameraX reconfigures its streams, so a few frames may be skipped. Running on the other lens,
+     * the camera switches to [lens].
      */
-    fun startCamera(onDone: (errorCode: String?, message: String?) -> Unit) {
+    fun startCamera(lens: CameraLens, onDone: (errorCode: String?, message: String?) -> Unit) {
         if (ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             return onDone(CAMERA_PERMISSION, "Camera permission not granted")
         }
         val view = view ?: return onDone(CAMERA_IN_USE, "No camera view is attached")
         capture?.takeIf { it.isRunning }?.let { running ->
-            running.showIn(view.previewView)
+            if (running.lens == lens) {
+                running.showIn(view.previewView)
+            } else {
+                running.start(activity as LifecycleOwner, view.previewView, lens, ::onFrame)
+            }
             return onDone(null, null)
         }
         val generation = ++cameraGeneration
@@ -104,7 +116,7 @@ class AnalysisController(
             if (generation != cameraGeneration || this.view !== view) return@addListener onDone(null, null)
             try {
                 val capture = capture ?: CameraCapture(providerFuture.get(), analysisExecutor).also { capture = it }
-                capture.start(activity as LifecycleOwner, view.previewView, ::onFrame)
+                capture.start(activity as LifecycleOwner, view.previewView, lens, ::onFrame)
                 openModel(modelChoice.variant) {
                     // Measure from the moment the model can analyse, so its loading time is not counted.
                     if (generation == cameraGeneration) startMeasuring()
@@ -127,8 +139,42 @@ class AnalysisController(
         val config = configFor(exerciseCode, rulesVersion, onDone) ?: return
         activeSet = null
         recorder.stopSet()
+        romSession = null
         session = AnalysisSession(config)
         onDone(null, null)
+    }
+
+    /**
+     * SCRUM-87 `startRomMode`: from now on, analyses each pose for the ROM movement [movementCode]
+     * on [sideCode], the side the professional chose (ADR-0016), with the ROM rules of
+     * [romRulesVersion], and emits `framing` whenever the result changes. It ends the training
+     * analysis, if any. Fails with `UNKNOWN_MOVEMENT` for a movement, or a side, the core does not
+     * know, or `INVALID_CONFIG` when that ROM rules file is missing or invalid; it is refused, never
+     * replaced by other values (ADR-0006, amended).
+     */
+    fun startRomMode(movementCode: String, sideCode: String, romRulesVersion: String, onDone: (errorCode: String?, message: String?) -> Unit) {
+        val movement = RomMovement.fromCode(movementCode) ?: return onDone(UNKNOWN_MOVEMENT, "Unknown ROM movement $movementCode")
+        val side = Side.fromCode(sideCode) ?: return onDone(UNKNOWN_MOVEMENT, "Unknown side $sideCode")
+        val rules = try {
+            romRules?.takeIf { it.version == romRulesVersion } ?: loadRomRules(romRulesVersion).also { romRules = it }
+        } catch (exception: InvalidRulesException) {
+            Log.e(TAG, "Invalid ROM rules file for version $romRulesVersion", exception)
+            return onDone(INVALID_CONFIG, exception.message)
+        } catch (exception: IOException) {
+            Log.e(TAG, "Could not read the ROM rules file for version $romRulesVersion", exception)
+            return onDone(INVALID_CONFIG, exception.message)
+        }
+        activeSet = null
+        recorder.stopSet()
+        session = null
+        romSession = RomSession(rules.forMovement(movement), side)
+        onDone(null, null)
+    }
+
+    /** SCRUM-87 `stopRomMode`: ends ROM mode, if on, and clears the skeleton; the camera keeps running. */
+    fun stopRomMode() {
+        romSession = null
+        view?.skeleton?.show(null, null, null, null)
     }
 
     /**
@@ -145,6 +191,7 @@ class AnalysisController(
      */
     fun startSet(exerciseCode: String, rulesVersion: String, silentMode: Boolean?, onDone: (errorCode: String?, message: String?) -> Unit) {
         val config = configFor(exerciseCode, rulesVersion, onDone) ?: return
+        romSession = null
         val session = this.session?.takeIf { it.config == config } ?: AnalysisSession(config).also { this.session = it }
         synchronized(session) { session.analyzer.startSet() }
         capture?.let { capture ->
@@ -182,6 +229,7 @@ class AnalysisController(
         activeSet = null
         recorder.stopSet()
         session = null
+        romSession = null
         stopMeasuring()
         measuring = false
         capture?.stop()
@@ -226,6 +274,7 @@ class AnalysisController(
         val clock = capture?.clockMs ?: return
         synchronized(measurementLock) { monitor?.recordFrame(capturedAtMs, analyzedAtMs = clock()) }
         val size = analysisSize
+        romSession?.let { return onRomPose(it, capturedAtMs, pose, size) }
         val session = this.session
         val result = session?.let { synchronized(it) { it.analyzer.analyze(pose, capturedAtMs) } }
         // The primary angle never crosses the channel (ADR-0004): during a set, the camera view
@@ -233,7 +282,8 @@ class AnalysisController(
         val inSet = session != null && session === activeSet
         val angle = if (inSet) result?.let { primaryAngleOf(session, it) } else null
         if (inSet && result != null) recorder.record(capturedAtMs, pose, result)
-        mainHandler.post { view?.skeleton?.show(pose, size, capture?.previewSize, angle) }
+        val mirrored = capture?.lens != CameraLens.REAR
+        mainHandler.post { view?.skeleton?.show(pose, size, capture?.previewSize, angle, mirrored) }
 
         if (session == null || result == null) return
         // The angle changes every frame; framing is reported only when it changes.
@@ -244,6 +294,20 @@ class AnalysisController(
             mainHandler.post { if (this.session === session) emitter.emitFraming(framingResult) }
         }
         if (inSet) emitRepetitionEvents(session, result, capturedAtMs, clock)
+    }
+
+    // On MediaPipe's thread, in ROM mode: the skeleton of the measured side, then `framing` if it changed.
+    private fun onRomPose(rom: RomSession, capturedAtMs: Long, pose: Pose?, size: Size?) {
+        val result = synchronized(rom) { rom.analyzer.analyze(pose, capturedAtMs) }
+        val mirrored = capture?.lens != CameraLens.REAR
+        mainHandler.post {
+            // A mode stopped meanwhile leaves the skeleton cleared.
+            if (romSession === rom) view?.skeleton?.show(pose, size, capture?.previewSize, null, mirrored, rom.shownLandmarks)
+        }
+        if (result != rom.lastResult) {
+            rom.lastResult = result
+            mainHandler.post { if (romSession === rom) emitter.emitRomFraming(result, rom.analyzer.side) }
+        }
     }
 
     // On MediaPipe's thread: `phase` for each phase the frame entered, `error` for each error it
@@ -293,6 +357,13 @@ class AnalysisController(
             return null
         }
         return rules.forExercise(exercise)
+    }
+
+    /** The shipped ROM rules file of [version], from the Flutter assets. */
+    private fun loadRomRules(version: String): RomRules {
+        val assetKey = FlutterInjector.instance().flutterLoader().getLookupKeyForAsset("assets/rules/rom_v$version.json")
+        val json = activity.assets.open(assetKey).bufferedReader().use { it.readText() }
+        return RomRulesLoader.parse(json, expectedVersion = version)
     }
 
     /** The shipped rules file of [version], from the Flutter assets. */
@@ -351,12 +422,23 @@ class AnalysisController(
         @Volatile var lastResult: FrameAnalysis? = null
     }
 
+    /**
+     * ROM mode for one movement on one side. Only MediaPipe's thread analyses and writes
+     * [lastResult]; [shownLandmarks] are the measured side's body points, the skeleton drawn.
+     */
+    private class RomSession(config: RomMovementConfig, side: Side) {
+        val analyzer = RomAnalyzer(config, side)
+        val shownLandmarks = config.requiredPoints.map { it.landmarkIndex(side) }.toSet()
+        @Volatile var lastResult: RomFrameAnalysis? = null
+    }
+
     companion object {
         const val CAMERA_PERMISSION = "CAMERA_PERMISSION"
         const val CAMERA_IN_USE = "CAMERA_IN_USE"
         const val UNKNOWN_EXERCISE = "UNKNOWN_EXERCISE"
         const val INVALID_CONFIG = "INVALID_CONFIG"
         const val NO_ACTIVE_SET = "NO_ACTIVE_SET"
+        const val UNKNOWN_MOVEMENT = "UNKNOWN_MOVEMENT"
         private const val TAG = "AnalysisController"
         private const val SAMPLE_PERIOD_MS = 1_000L
     }
