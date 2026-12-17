@@ -1,6 +1,6 @@
 # Landmark recording format
 
-A landmark recording (GLOSSARY) holds one set: a header with the context needed to interpret it, then one row per analysed camera frame. It never contains images (ADR-0005). The research build writes one per set (ADR-0013), and the desktop video tool writes them from the author's videos (ADR-0014, `tools/video_recordings`).
+A landmark recording (GLOSSARY) holds one set, or from format 2 one ROM trial (see "Format 2" below): a header with the context needed to interpret it, then one row per analysed camera frame. It never contains images (ADR-0005). The research build writes one per set (ADR-0013), and the desktop video tool writes them from the author's videos (ADR-0014, `tools/video_recordings`).
 
 This page is the format's only description. In code, its only definition is `LandmarkRecordingFormat` in the analysis core (`android/analysis-core`), which both reads and writes it. The video tool's Python writer follows this page. Its output is not analysed yet, so it has no `measured_side`, `rules_version`, `beep_timestamp_ms` or `silent_mode` keys and no `framing_valid`, `primary_angle`, `phase` or `confirmed_errors` columns. The core reads every file the tool writes, and a test reads the Python output of two short videos kept under `recordings/python/`; together these check that the two writers agree.
 
@@ -54,6 +54,47 @@ The core writes the columns in the order above; `phase`, `confirmed_errors` and 
 
 - **Adding** a header key or a column (F2 added the phase, for instance) keeps `format_version` at 1. Older readers ignore the new key or column, and newer readers must accept recordings without it.
 - **Removing, renaming or redefining** a key or column breaks older recordings. That needs a new `format_version` and a reader that still accepts the old one.
+
+## Format 2: ROM trials (designed, not yet in the code)
+
+Format 2 lets a recording hold one ROM trial (ADR-0016) instead of a set. It is a new version because `exercise`, which format 1 requires, has no value in a trial. Until the ROM slice's ticket implements it, the code reads and writes only format 1; that ticket then folds this section into the tables above.
+
+- **Readers** accept formats 1 and 2. A format-1 file reads as a set (`kind=set`, `camera_lens=front`).
+- **Writers**: the app writes format 2 for sets and trials alike. The video tool keeps writing format 1, sets only, which stays readable.
+
+### Header keys that change or are new
+
+| Key | Required | Value |
+| --- | --- | --- |
+| `format_version` | yes | `2`. |
+| `kind` | yes | `set` or `rom_trial`. |
+| `exercise` | in a set | As in format 1. Absent in a trial. |
+| `rom_movement` | in a trial | `ELBOW_FLEXION` or `ELBOW_EXTENSION`. Absent in a set. |
+| `camera_lens` | yes | `front` or `rear`: sets use the front camera, trials the rear one (ADR-0011). |
+| `measured_side` | in a trial | In a trial, the side the professional picked before it started, so it is always known. In a set, as in format 1. |
+| `rules_version` | no | In a set, the training rules version; in a trial, the ROM rules version (`rom_vX.Y.Z.json`, ADR-0006). Empty if not analysed. |
+| `trial_result` | in a trial, once analysed | `recorded`, `timeout` (no plateau before the trial's timeout), `framing_lost` or `cancelled`. |
+| `trial_angle` | no | The trial's result: the median clinical angle of its plateau, in degrees, signed (negative in hyperextension). Only when `trial_result` is `recorded`. |
+| `goniometer_angle` | no | The goniometer reading for the trial, in degrees, in the same signed convention. Empty when the researcher skipped it, and always empty unless `trial_result` is `recorded`. |
+
+`beep_timestamp_ms` and `silent_mode` belong to sets and are empty in a trial. `camera_position` is `side` in an elbow trial, which is measured from the side.
+
+### Columns that are new
+
+| Column | Value |
+| --- | --- |
+| `clinical_angle` | The ROM movement's clinical angle in degrees, signed, on the measured side and from filtered coordinates. Empty without valid framing, and in sets. |
+| `trial_state` | The trial's state after this frame (DE-06): `TRACKING`, `CANDIDATE`, `RECORDED` or `FAILED`. Empty in sets. |
+| `pitch_deg`, `roll_deg` | The phone's tilt from vertical at this frame, from the accelerometer, so a later analysis can relate the error to the tilt. Empty in sets. |
+
+In a trial, `primary_angle`, `phase` and `confirmed_errors` are empty.
+
+### Trials in the research build
+
+- **What**: every trial, from the tap that starts it to its end, whether recorded, failed or cancelled, one row per frame analysed. The same switch, participant code, storage and share sheet as sets (ADR-0013). There is no beep.
+- **File**: named after the trial's local start time, participant code, ROM movement and side: `20270112-093015_DEV_ELBOW_FLEXION_left.csv.gz`.
+- **Goniometer reading**: after a recorded trial, the result offers a field for the goniometer reading, signed and with one decimal at most, with «Guardar» and «Omitir». Starting the next trial or leaving the screen counts as skipping it. The trial's rows stay in memory until then (a trial is at most its timeout long, about 300 rows), and the file is written once, with the reading in its header.
+- **Analysis**: `analyzedWith` replays a trial through the ROM analysis with a given ROM rules version, filling `clinical_angle`, `trial_state`, `trial_result`, `trial_angle` and `rules_version`, and keeps `goniometer_angle`. This is how a new ROM rules version is checked against the readings already taken.
 
 ## Analysis
 
