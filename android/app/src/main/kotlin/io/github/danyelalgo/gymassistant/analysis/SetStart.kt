@@ -8,7 +8,8 @@ import android.util.Size
  *
  * [measuredSide] is the side fixed for the set, if framing chose one already; [analysisSize]
  * the analysed frames' upright size, null before the first frame; [clockMs] the clock the
- * frames are stamped with.
+ * frames are stamped with. [silentMode] says whether the set's workout session is in silent
+ * mode, null if unknown; Kotlin only writes it in the recording's header (ADR-0007).
  */
 data class SetStart(
     val config: ExerciseConfig,
@@ -17,4 +18,5 @@ data class SetStart(
     val analysisSize: Size?,
     val fps: Double,
     val clockMs: () -> Long,
+    val silentMode: Boolean?,
 )

@@ -68,7 +68,7 @@ An optional 0–10 rating of pain or discomfort the user reports for a set.
 ## Analysis
 
 **Pose** (Pose):
-The 33 body landmarks estimated from a single camera frame.
+The 33 body landmarks estimated from a single camera frame, in the frame's coordinates and in world coordinates (metres, origin between the hips), the ones foot rotation is measured in (Marco Teórico §2.5).
 
 **Landmark** (Punto articular):
 One of the 33 points a pose tracks, on a given side where it has one: the left knee, the right heel, the nose.
@@ -129,7 +129,7 @@ The identifier of the set of thresholds a workout session was measured with. Ver
 Fitting thresholds to labelled recordings from the gym so each posture rule reaches its target accuracy.
 
 **Landmark recording** (Grabación de puntos):
-A file with one row per frame for one set: timestamp, the raw landmarks, the primary angle and the context needed to interpret them. It never contains images.
+A file with one row per frame for one set: timestamp, the raw landmarks and their world coordinates, the primary angle, the phase, the errors confirmed on that frame, and the context needed to interpret them, such as whether the workout session was silent. It never contains images.
 _Avoid_: video, capture, log
 
 **Reference phone** (Teléfono de referencia):

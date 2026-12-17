@@ -74,7 +74,13 @@ class PoseEstimator(
 
     private fun onResult(result: PoseLandmarkerResult, input: MPImage) {
         val pose = result.bodyLandmarks()?.let { landmarks ->
-            Pose(landmarks = landmarks, timestampMs = result.timestampMs(), imageWidth = input.width, imageHeight = input.height)
+            Pose(
+                landmarks = landmarks,
+                timestampMs = result.timestampMs(),
+                imageWidth = input.width,
+                imageHeight = input.height,
+                worldLandmarks = result.bodyWorldLandmarks(),
+            )
         }
         onPose(result.timestampMs(), pose)
     }
@@ -96,3 +102,7 @@ internal fun PoseLandmarkerResult.bodyLandmarks(): List<BodyLandmark>? =
     landmarks().firstOrNull()?.map { landmark ->
         BodyLandmark(x = landmark.x(), y = landmark.y(), z = landmark.z(), visibility = landmark.visibility().orElse(0f))
     }
+
+/** The same 33 landmarks in world coordinates, in metres, or null when MediaPipe gave none. */
+internal fun PoseLandmarkerResult.bodyWorldLandmarks(): List<WorldLandmark>? =
+    worldLandmarks().firstOrNull()?.map { landmark -> WorldLandmark(x = landmark.x(), y = landmark.y(), z = landmark.z()) }

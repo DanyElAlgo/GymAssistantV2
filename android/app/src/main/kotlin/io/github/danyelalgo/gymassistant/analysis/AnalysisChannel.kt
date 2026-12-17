@@ -28,6 +28,7 @@ class AnalysisChannel private constructor(private val controller: AnalysisContro
             "startSet" -> controller.startSet(
                 exerciseCode = call.argument<String>("exercise").orEmpty(),
                 rulesVersion = call.argument<String>("rulesVersion").orEmpty(),
+                silentMode = call.argument<Boolean>("silentMode"),
                 onDone = result::complete,
             )
             "stopSet" -> controller.stopSet { summary, errorCode, message ->

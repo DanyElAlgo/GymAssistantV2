@@ -2,14 +2,17 @@ package io.github.danyelalgo.gymassistant.research
 
 import io.github.danyelalgo.gymassistant.analysis.BodyLandmark
 import io.github.danyelalgo.gymassistant.analysis.CameraPosition
+import io.github.danyelalgo.gymassistant.analysis.ErrorCode
 import io.github.danyelalgo.gymassistant.analysis.Exercise
 import io.github.danyelalgo.gymassistant.analysis.LandmarkRecording
 import io.github.danyelalgo.gymassistant.analysis.LandmarkRecordingFormat
 import io.github.danyelalgo.gymassistant.analysis.ModelVariant
+import io.github.danyelalgo.gymassistant.analysis.Phase
 import io.github.danyelalgo.gymassistant.analysis.RecordedFrame
 import io.github.danyelalgo.gymassistant.analysis.RecordingHeader
 import io.github.danyelalgo.gymassistant.analysis.RecordingSource
 import io.github.danyelalgo.gymassistant.analysis.Side
+import io.github.danyelalgo.gymassistant.analysis.WorldLandmark
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -147,12 +150,21 @@ class RecordingStoreTest {
             imageHeight = 640,
             fps = 30.0,
             beepTimestampMs = 5_000,
+            silentMode = true,
         )
 
         /** A set's frames: with a person and valid framing, without one, and with the framing lost. */
         fun simulatedSet(): List<RecordedFrame> = listOf(
             RecordedFrame(5_000, landmarks(0.1f), framingValid = true, primaryAngle = 170.25),
-            RecordedFrame(5_033, landmarks(0.2f), framingValid = true, primaryAngle = 120.5),
+            RecordedFrame(
+                5_033,
+                landmarks(0.2f),
+                framingValid = true,
+                primaryAngle = 120.5,
+                worldLandmarks = List(33) { i -> WorldLandmark(x = i / 100f, y = -i / 50f, z = 0.25f) },
+                phase = Phase.OUTWARD,
+                confirmedErrors = listOf(ErrorCode.LPD_TORSO_SWING),
+            ),
             RecordedFrame(5_067, landmarks = null, framingValid = false, primaryAngle = null),
             RecordedFrame(5_100, landmarks(0.3f), framingValid = false, primaryAngle = null),
         )

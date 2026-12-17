@@ -61,14 +61,20 @@ class SetRecorder(activity: Activity, messenger: BinaryMessenger) {
             imageHeight = size.height,
             fps = start.fps,
             beepTimestampMs = beepAtMs,
+            silentMode = start.silentMode,
         )
         recording = store.start(header, startedAt = LocalDateTime.now())
     }
 
-    /** Adds one analysed frame of the running set, if it is being recorded: [pose] as MediaPipe gave it. */
+    /**
+     * Adds one analysed frame of the running set, if it is being recorded: [pose] as MediaPipe
+     * gave it, with its world landmarks, and from [result] the framing, primary angle, phase and
+     * the errors this frame confirmed.
+     */
     fun record(capturedAtMs: Long, pose: Pose?, result: FrameAnalysis) {
         recording?.record(
-            RecordedFrame(capturedAtMs, pose?.landmarks, result.framingValid, result.primaryAngle),
+            RecordedFrame(capturedAtMs, pose?.landmarks, framingValid = null, primaryAngle = null, worldLandmarks = pose?.worldLandmarks)
+                .withAnalysis(result),
             measuredSide = result.measuredSide,
         )
     }

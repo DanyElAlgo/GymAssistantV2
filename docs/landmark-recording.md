@@ -2,7 +2,7 @@
 
 A landmark recording (GLOSSARY) holds one set: a header with the context needed to interpret it, then one row per analysed camera frame. It never contains images (ADR-0005). The research build writes one per set (ADR-0013), and the desktop video tool writes them from the author's videos (ADR-0014, `tools/video_recordings`).
 
-This page is the format's only description. In code, its only definition is `LandmarkRecordingFormat` in the analysis core (`android/analysis-core`), which both reads and writes it. The video tool's Python writer follows this page. Its output is not analysed yet, so it has no `measured_side`, `rules_version` or `beep_timestamp_ms` keys and no `framing_valid` or `primary_angle` columns. The core reads every file the tool writes, and a test reads the Python output of two short videos kept under `recordings/python/`; together these check that the two writers agree.
+This page is the format's only description. In code, its only definition is `LandmarkRecordingFormat` in the analysis core (`android/analysis-core`), which both reads and writes it. The video tool's Python writer follows this page. Its output is not analysed yet, so it has no `measured_side`, `rules_version`, `beep_timestamp_ms` or `silent_mode` keys and no `framing_valid`, `primary_angle`, `phase` or `confirmed_errors` columns. The core reads every file the tool writes, and a test reads the Python output of two short videos kept under `recordings/python/`; together these check that the two writers agree.
 
 ## File
 
@@ -32,6 +32,7 @@ pandas reads one with `pd.read_csv(path, comment="#")`.
 | `image_width`, `image_height` | yes | The analysed frame's upright size in pixels, as delivered: 360×480 in the app, scaled down from the camera's 480×640 (unscaled 480×640 before SCRUM-55), 270×480 for the author's 1080×1920 videos (360×640 before F2). |
 | `fps` | yes | The capture's frame rate. |
 | `beep_timestamp_ms` | no | When the synchronisation beep played, on the frames' clock. Empty when none played, as in `video` recordings. |
+| `silent_mode` | no | `true` or `false`: whether the set's workout session was in silent mode (ADR-0007). Empty outside a workout session, as in `video` recordings, or when the app was not told, and missing in recordings made before SCRUM-70. |
 
 ## Columns
 
@@ -41,27 +42,50 @@ pandas reads one with `pd.read_csv(path, comment="#")`.
 | `framing_valid` | `true` or `false`: whether framing was valid in this frame. Empty if not analysed. |
 | `primary_angle` | The exercise's primary angle in degrees, on the measured side and from filtered coordinates. Empty without valid framing. |
 | `<landmark>_x`, `<landmark>_y`, `<landmark>_z`, `<landmark>_visibility` | The raw, unfiltered landmark from MediaPipe Pose Landmarker: x and y normalised to the frame's width and height (unmirrored, upright), z MediaPipe's relative depth, and the model's visibility from 0 to 1. All 132 cells are empty when no person was detected. The app writes them at full precision. The video tool rounds them to 4 decimals, a tenth of a pixel at 640 px, to keep the fixtures small. |
+| `phase` | The repetition's phase after this frame (DE-01): `IDLE`, `START`, `OUTWARD`, `TURNAROUND` or `RETURN`. One frame may cross several thresholds; this is the last phase it entered. Empty outside a set, or if not analysed. |
+| `confirmed_errors` | The posture errors this frame confirmed, as error codes (Diseño §12.1) separated by `;`, in the rules file's order: `LPD_BEHIND_NECK;LPD_TORSO_SWING`. Each error appears on the one frame that confirmed it, not on the frames after. Empty when the frame confirmed none, or if not analysed. |
+| `<landmark>_world_x`, `<landmark>_world_y`, `<landmark>_world_z` | The same landmark in MediaPipe's world coordinates: metres, with the origin between the hips. Its visibility is the one above. All 99 cells are empty when no person was detected. The app writes them at full precision; the video tool rounds them to 4 decimals, a tenth of a millimetre. |
 
 The landmarks, in MediaPipe's index order (0 to 32): `nose`, `left_eye_inner`, `left_eye`, `left_eye_outer`, `right_eye_inner`, `right_eye`, `right_eye_outer`, `left_ear`, `right_ear`, `mouth_left`, `mouth_right`, `left_shoulder`, `right_shoulder`, `left_elbow`, `right_elbow`, `left_wrist`, `right_wrist`, `left_pinky`, `right_pinky`, `left_index`, `right_index`, `left_thumb`, `right_thumb`, `left_hip`, `right_hip`, `left_knee`, `right_knee`, `left_ankle`, `right_ankle`, `left_heel`, `right_heel`, `left_foot_index`, `right_foot_index`. Left and right are the person's own sides.
 
-The core writes the columns in the order above. Readers find columns by name, though, so the order may change.
+The core writes the columns in the order above; `phase`, `confirmed_errors` and the world landmarks were added in F2 (SCRUM-70), after the landmarks. Readers find columns by name, though, so the order may change. A recording made before SCRUM-70 has none of them: it reads with no phase, no confirmed errors, no world landmarks and no silent mode, and its analysis can be replaced as described below, though its world landmarks can only come from the video again.
 
 ## Changing the format
 
-- **Adding** a header key or a column (F2 adds the phase, for instance) keeps `format_version` at 1. Older readers ignore the new key or column, and newer readers must accept recordings without it.
+- **Adding** a header key or a column (F2 added the phase, for instance) keeps `format_version` at 1. Older readers ignore the new key or column, and newer readers must accept recordings without it.
 - **Removing, renaming or redefining** a key or column breaks older recordings. That needs a new `format_version` and a reader that still accepts the old one.
 
 ## Analysis
 
-`LandmarkRecording.analyzedWith(config)` replays a recording's landmarks through the analysis core as one set, from its first frame to its last. It fills `framing_valid`, `primary_angle`, `measured_side` and `rules_version` with what the core finds, and leaves timestamps and landmarks as they are. The video tool uses it as its second step, so video recordings hold what the app would have found.
+`LandmarkRecording.analyzedWith(config)` replays a recording's landmarks, with their world landmarks, through the analysis core as one set, from its first frame to its last. It fills `framing_valid`, `primary_angle`, `phase`, `confirmed_errors`, `measured_side` and `rules_version` with what the core finds, and leaves timestamps, landmarks, world landmarks and the other header keys as they are. The video tool uses it as its second step, so video recordings hold what the app would have found.
 
 ## Recordings from the research build
 
 The research build records every set from `startSet` to `stopSet`, one row per frame analysed during the set, unless recording is off in its research settings (ADR-0013). `SetRecorder` in the research flavor fills the header, and `RecordingStore` (`android/research-recording`, a JVM module only the research build contains) writes the file on its own thread, so recording adds no latency to the analysis.
 
 - **File**: gzipped, in the app's private storage under `files/recordings/`, named after the set's local start time, participant code and exercise: `20261203-101722_DEV_LAT_PULLDOWN.csv.gz`. While the set runs the file ends in `.part`, and it is never listed or exported that way. The research settings list the recordings and export them all through the Android share sheet, then offer to delete them.
-- **Header**: `source` is `app`. `camera_position` is the one P07 recommends for the exercise (`oblique` for the leg press, `side` for the other two); the app cannot tell where the phone actually stands. `participant_code` comes from the research settings: letters, digits, `-` and `_`, up to 12 characters, as long as the account's `research_code` (Diseño §8). `measured_side` is the side fixed for the set: the one P08 chose, or, for a set started before framing was valid, the one chosen during the set; the header is written once it is known. `model_variant` is the model actually loaded, and it holds for the whole set: the app analyses with one fixed variant, which the research build's `debug.gymassistant.model` system property (`full` or `lite`, set with `adb shell setprop`) replaces when the app starts; an invalid value is ignored with a warning in the log. `fps` is the frame rate the camera is asked for (30): with the latest-frame strategy, fewer frames may be analysed, so the timestamps are the reference. `app_version` is the `pubspec.yaml` version, without the research build's `-research` suffix.
+- **Header**: `source` is `app`. `silent_mode` is the workout session's, which Dart passes with `startSet`; Kotlin writes it here and changes nothing else for it (ADR-0007). `camera_position` is the one P07 recommends for the exercise (`oblique` for the leg press, `side` for the other two); the app cannot tell where the phone actually stands. `participant_code` comes from the research settings: letters, digits, `-` and `_`, up to 12 characters, as long as the account's `research_code` (Diseño §8). `measured_side` is the side fixed for the set: the one P08 chose, or, for a set started before framing was valid, the one chosen during the set; the header is written once it is known. `model_variant` is the model actually loaded, and it holds for the whole set: the app analyses with one fixed variant, which the research build's `debug.gymassistant.model` system property (`full` or `lite`, set with `adb shell setprop`) replaces when the app starts; an invalid value is ignored with a warning in the log. `fps` is the frame rate the camera is asked for (30): with the latest-frame strategy, fewer frames may be analysed, so the timestamps are the reference. `app_version` is the `pubspec.yaml` version, without the research build's `-research` suffix.
 - **Beep**: when recording starts, a 200 ms tone plays (`ToneGenerator`, `TONE_PROP_BEEP`), and `beep_timestamp_ms` holds the moment it was asked to play, on the frames' clock; the sound starts a few milliseconds later. It is empty if the phone could not play it. No beep plays when recording is off.
+
+## Repetitions and errors
+
+A row holds an error only on the frame that confirmed it, so a set's repetitions and their errors have to be read back from the `phase` and `confirmed_errors` columns. From `android/`:
+
+```sh
+./gradlew :analysis-core:repetitionErrors --args="C:/path/to/exported/recordings"
+```
+
+It takes analysed recordings or directories of them, with absolute paths: the research build's from SCRUM-70 on, or the video tool's after its analysis step. For each one it prints a Markdown table with every counted repetition, its start and duration in seconds from the first frame, and its errors. Below the table come the set's correct share, how many repetitions carry each error, and what was not counted. The app keeps the same repetitions and errors in its local database (`repetition` and `detected_error`), which its set summary is computed from.
+
+It follows the core's rules on each frame's phase:
+
+- A repetition begins on the frame that leaves `START` for a moving phase.
+- It counts on the frame that enters `START` again from `TURNAROUND` or `RETURN`.
+- It doesn't count when it enters `START` from `OUTWARD` (a partial range) or enters `IDLE` (framing lost for too long).
+- An error belongs to the repetition under way on the frame that confirmed it, including the frame that closes it. A repetition rule such as the torso swing is judged on that closing frame, whose phase already reads `START`.
+- Errors confirmed between repetitions, in a partial range or in a repetition cut short were alerted but counted in no repetition. The tool lists them apart.
+
+A frame keeps only the last phase it entered. A frame that went from `OUTWARD` past the limit and back into the band would therefore read as a partial range.
 
 ## Set frame rate
 

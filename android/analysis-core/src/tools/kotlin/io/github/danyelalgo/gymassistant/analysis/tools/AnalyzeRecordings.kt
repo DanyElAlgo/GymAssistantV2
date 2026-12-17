@@ -10,8 +10,8 @@ import kotlin.system.exitProcess
 /**
  * The video tool's analysis step (ADR-0014): reads each landmark recording given, replays it
  * through the analysis core with the shipped rules file of the version given, and writes it to
- * the output directory as `<name>.csv.gz`, with framing, primary angle, measured side and rules
- * version filled in.
+ * the output directory as `<name>.csv.gz`, with framing, primary angle, phase, confirmed errors,
+ * measured side and rules version filled in.
  *
  * Arguments: `<rules version> <output dir> <recording>...`. A recording may be plain CSV or
  * gzipped (`.gz`), and may already be analysed, in which case its analysis is replaced.

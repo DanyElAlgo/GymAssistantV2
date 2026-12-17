@@ -29,6 +29,66 @@ class LandmarkRecordingTest {
     }
 
     @Test
+    fun `the phase, the errors confirmed on the frame and the world landmarks are written and read back`() {
+        val world = List(33) { i -> WorldLandmark(x = 0.012345678f * i, y = -0.5f + 0.01f * i, z = -0.00001234f * i) }
+        val recording = LandmarkRecording(
+            header = appHeader.copy(silentMode = true),
+            frames = listOf(
+                RecordedFrame(1_000, landmarks = null, framingValid = false, primaryAngle = null, phase = Phase.IDLE),
+                RecordedFrame(
+                    1_033,
+                    pose(1_033).landmarks,
+                    framingValid = true,
+                    primaryAngle = 95.5,
+                    worldLandmarks = world,
+                    phase = Phase.TURNAROUND,
+                    confirmedErrors = listOf(ErrorCode.LPD_BEHIND_NECK, ErrorCode.LPD_TORSO_SWING),
+                ),
+                RecordedFrame(
+                    1_067,
+                    pose(1_067).landmarks,
+                    framingValid = true,
+                    primaryAngle = 120.0,
+                    worldLandmarks = world,
+                    phase = Phase.RETURN,
+                    confirmedErrors = listOf(ErrorCode.LPD_TORSO_SWING),
+                ),
+            ),
+        )
+
+        assertEquals(recording, readBack(recording))
+    }
+
+    @Test
+    fun `a recording outside a workout session, as the video tool's, has no silent mode`() {
+        val recording = LandmarkRecording(appHeader.copy(source = RecordingSource.VIDEO, silentMode = null), emptyList())
+
+        assertNull(readBack(recording).header.silentMode)
+        assertEquals(false, readBack(LandmarkRecording(appHeader.copy(silentMode = false), emptyList())).header.silentMode)
+    }
+
+    /**
+     * `recordings/before-scrum-70/side_idle.csv.gz` is the first 90 frames of the `side_idle`
+     * fixture as it was committed just before SCRUM-70 (Lite at 270×480, analysed with rules
+     * 0.3.0): the format F1 defined, without a phase, confirmed errors, world landmarks or silent
+     * mode.
+     */
+    @Test
+    fun `a recording made before SCRUM-70 still reads, without phase, confirmed errors, world landmarks or silent mode`() {
+        val recording = readRecording("before-scrum-70/side_idle.csv.gz")
+
+        assertEquals(Exercise.LAT_PULLDOWN, recording.header.exercise)
+        assertEquals(Side.RIGHT, recording.header.measuredSide)
+        assertEquals("0.3.0", recording.header.rulesVersion)
+        assertNull(recording.header.silentMode)
+        assertEquals(90, recording.frames.size)
+        assertEquals(30, recording.frames.count { it.framingValid == true })
+        assertTrue(recording.frames.all { it.landmarks != null && it.worldLandmarks == null })
+        assertTrue(recording.frames.all { it.phase == null && it.confirmedErrors.isEmpty() })
+        assertNull(recording.frames.first().pose(recording.header)!!.worldLandmarks)
+    }
+
+    @Test
     fun `columns and header keys added by later versions are ignored, wherever they appear`() {
         val text = """
             # format_version=1
@@ -45,8 +105,8 @@ class LandmarkRecordingTest {
             # image_height=640
             # fps=30.0
             # beep_timestamp_ms=
-            phase,timestamp_ms,framing_valid,primary_angle,${landmarkColumns()},repetition
-            START,5000,true,175.5,${List(132) { "0.5" }.joinToString(",")},0
+            heart_rate,timestamp_ms,framing_valid,primary_angle,${landmarkColumns()},repetition
+            92,5000,true,175.5,${List(132) { "0.5" }.joinToString(",")},0
             ,5033,false,,${List(132) { "" }.joinToString(",")},
         """.trimIndent()
 
@@ -139,5 +199,6 @@ class LandmarkRecordingTest {
         imageHeight = 640,
         fps = 29.5,
         beepTimestampMs = 1_000,
+        silentMode = false,
     )
 }
