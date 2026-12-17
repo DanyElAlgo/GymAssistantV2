@@ -80,7 +80,7 @@ _Avoid_: joint (ears, noses and heels aren't joints), landmark (when no side is 
 
 **Joint angle** (Ángulo articular):
 The angle at a joint (hip, knee, elbow, shoulder) between the two body segments that meet there, 180° when the limb is straight. Thresholds and recorded angles use it; Marco Teórico writes some thresholds as flexion, which is 180° minus the joint angle.
-_Avoid_: flexion (for a value the app measures or stores)
+_Avoid_: flexion (for a joint angle; the value that reads as flexion is the clinical angle)
 
 **Camera position** (Posición de cámara):
 Where the phone stands relative to the user and the machine: **side** (0°, perpendicular to the user's side), **oblique** (diagonal, 30° from the side) or **front**. Each exercise has a recommended camera position: oblique for the leg press, side for the lat pulldown and the leg extension.
@@ -90,7 +90,7 @@ _Avoid_: camera angle (collides with joint angles)
 The joint angle that drives an exercise's phases: the knee for the leg press and the leg extension, the elbow for the lat pulldown.
 
 **Measured side** (Lado medido):
-The body side, left or right, whose landmarks an exercise is analysed on. It is chosen when framing becomes valid and stays fixed for the set.
+The body side, left or right, whose landmarks an exercise or a ROM movement is analysed on. In training it is chosen when framing becomes valid and stays fixed for the set; in ROM measurement the professional picks it before the trial.
 
 **Framing** (Encuadre):
 Whether every body point an exercise needs, for its primary angle and for each of its posture rules, is visible to the camera. A set can only start after framing has been valid for a short continuous period. During a set a short loss is tolerated; a longer one discards the repetition in progress, and counting resumes once framing returns.
@@ -204,3 +204,40 @@ _Avoid_: queue item, sync job
 
 **Sync** (Sincronización):
 Sending outbox entries to the cloud so each record arrives exactly once, and fetching goals and settings changed elsewhere.
+
+## Range of motion
+
+**ROM** (Rango de movimiento):
+The arc, in degrees, through which a joint moves in one direction, as a clinician's goniometer reads it.
+_Avoid_: mobility, flexibility
+
+**ROM analyser** (Analizador de ROM):
+The part of the app a professional uses to measure a patient's ROM with the rear camera, as opposed to training analysis.
+
+**Patient** (Paciente):
+A person whose ROM a professional measures. In the full ROM analyser they have a patient file that can later be associated with a linked user.
+_Avoid_: user, client (for the person being measured)
+
+**ROM movement** (Movimiento):
+One joint motion in one direction that the ROM analyser measures, such as elbow flexion or elbow extension. Each has its own body points, camera view and clinical-angle convention.
+_Avoid_: exercise, movement (alone, when an exercise's motion could be meant)
+
+**Clinical angle** (Ángulo clínico):
+A joint's position in the goniometer's convention: for the elbow, 0° with the arm straight, growing with flexion and negative in hyperextension. It is derived from the joint angle.
+_Avoid_: joint angle, ROM (for a single reading)
+
+**Trial** (Intento):
+One measurement of a ROM movement on one side: the patient moves to the limit and holds it, and the trial ends with a recorded angle or fails.
+_Avoid_: attempt, repetition
+
+**Plateau** (Meseta):
+The stretch of a trial in which the clinical angle stays within a margin for a minimum time after moving far enough from where the trial began; the median of its angles is the trial's result.
+_Avoid_: peak, maximum (the plateau is held, not touched)
+
+**Plateau frame** (Cuadro de la meseta):
+The camera frame of the plateau whose angle is closest to the trial's result, shown with its skeleton and angle until the next trial. It is never saved.
+_Avoid_: photo, snapshot, screenshot
+
+**Level** (Nivelado):
+The phone held upright, its pitch and roll each within a small tilt of vertical, as a trial requires before it may start.
+_Avoid_: calibrated, aligned
