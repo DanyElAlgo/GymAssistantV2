@@ -59,6 +59,42 @@ class VideoFixturesTest {
         }
 
     @TestFactory
+    fun `every committed recording is format 1 and reads as a set from the front camera`(): List<DynamicTest> =
+        (videoFixtures.map { it.file } + listOf("python/side_idle.csv.gz", "python/no-person.csv.gz", "before-scrum-70/side_idle.csv.gz")).map { file ->
+            dynamicTest(file) {
+                assertEquals("# format_version=1", fixtureText(file).lineSequence().first(), file)
+                val header = readRecording(file).header
+                assertEquals(RecordingKind.SET, header.kind, file)
+                assertEquals(CameraLens.FRONT, header.cameraLens, file)
+                assertNotNull(header.exercise, file)
+            }
+        }
+
+    @TestFactory
+    fun `every recording the video tool made re-analyses the same with its rules version, and reads back the same from format 2`(): List<DynamicTest> =
+        videoFixtures.map { entry ->
+            dynamicTest(entry.file) {
+                val recording = entry.read()
+
+                val reanalyzed = recording.analyzedWith(shippedRules(recording.header.rulesVersion!!).forExercise(recording.header.setExercise()))
+
+                assertEquals(recording, reanalyzed, entry.file)
+                val format2 = StringBuilder().also { LandmarkRecordingFormat.write(recording, it) }.toString()
+                assertTrue(format2.startsWith("# format_version=2\n"), entry.file)
+                assertEquals(recording, LandmarkRecordingFormat.read(format2.reader()), entry.file)
+            }
+        }
+
+    @TestFactory
+    fun `the analysis step's output in format 1 is the committed recording, byte for byte`(): List<DynamicTest> =
+        videoFixtures.map { entry ->
+            dynamicTest(entry.file) {
+                val format1 = StringBuilder().also { LandmarkRecordingFormat.write(entry.read(), it, LandmarkRecordingFormat.SET_ONLY_FORMAT_VERSION) }
+                assertEquals(fixtureText(entry.file), format1.toString(), entry.file)
+            }
+        }
+
+    @TestFactory
     fun `a video without a person never has one`(): List<DynamicTest> = videoFixtures.filter { !it.personPresent }.map { entry ->
         dynamicTest(entry.file) {
             val withPerson = entry.read().frames.filter { it.landmarks != null }

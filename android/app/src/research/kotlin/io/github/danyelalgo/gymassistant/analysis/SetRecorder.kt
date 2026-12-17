@@ -62,6 +62,8 @@ class SetRecorder(activity: Activity, messenger: BinaryMessenger) {
             fps = start.fps,
             beepTimestampMs = beepAtMs,
             silentMode = start.silentMode,
+            kind = RecordingKind.SET,
+            cameraLens = CameraLens.FRONT,
         )
         recording = store.start(header, startedAt = LocalDateTime.now())
     }

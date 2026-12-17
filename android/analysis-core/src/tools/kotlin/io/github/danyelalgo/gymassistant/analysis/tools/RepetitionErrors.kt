@@ -26,7 +26,7 @@ fun main(args: Array<String>) {
         val header = recording.header
         val rulesVersion = requireNotNull(header.rulesVersion) { "${file.name} names no rules version: it was not analysed" }
         val rules = RulesLoader.parse(File(rulesDir, "rules_v$rulesVersion.json").readText(), expectedVersion = rulesVersion)
-        val set = SetRepetitions.of(recording, rules.forExercise(header.exercise).minRepetitionMs)
+        val set = SetRepetitions.of(recording, rules.forExercise(header.setExercise()).minRepetitionMs)
         val silent = when (header.silentMode) {
             true -> "silent"
             false -> "not silent"
@@ -34,7 +34,7 @@ fun main(args: Array<String>) {
         }
         utf8Out.println("## ${recordingName(file)}")
         utf8Out.println()
-        utf8Out.println("${header.exercise.code}, rules $rulesVersion, ${header.modelVariant}, $silent.")
+        utf8Out.println("${header.setExercise().code}, rules $rulesVersion, ${header.modelVariant}, $silent.")
         utf8Out.println()
         utf8Out.println("| Repetition | Start (s) | Duration (s) | Errors |")
         utf8Out.println("| --- | --- | --- | --- |")

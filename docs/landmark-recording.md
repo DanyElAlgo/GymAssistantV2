@@ -2,7 +2,7 @@
 
 A landmark recording (GLOSSARY) holds one set, or from format 2 one ROM trial (see "Format 2" below): a header with the context needed to interpret it, then one row per analysed camera frame. It never contains images (ADR-0005). The research build writes one per set (ADR-0013), and the desktop video tool writes them from the author's videos (ADR-0014, `tools/video_recordings`).
 
-This page is the format's only description. In code, its only definition is `LandmarkRecordingFormat` in the analysis core (`android/analysis-core`), which both reads and writes it. The video tool's Python writer follows this page. Its output is not analysed yet, so it has no `measured_side`, `rules_version`, `beep_timestamp_ms` or `silent_mode` keys and no `framing_valid`, `primary_angle`, `phase` or `confirmed_errors` columns. The core reads every file the tool writes, and a test reads the Python output of two short videos kept under `recordings/python/`; together these check that the two writers agree.
+This page is the format's only description. In code, its only definition is `LandmarkRecordingFormat` in the analysis core (`android/analysis-core`), which both reads and writes it. The video tool's Python writer follows this page, in format 1. Its output is not analysed yet, so it has no `measured_side`, `rules_version`, `beep_timestamp_ms` or `silent_mode` keys and no `framing_valid`, `primary_angle`, `phase` or `confirmed_errors` columns. The core reads every file the tool writes, and a test reads the Python output of two short videos kept under `recordings/python/`; together these check that the two writers agree.
 
 ## File
 
@@ -20,7 +20,7 @@ pandas reads one with `pd.read_csv(path, comment="#")`.
 
 | Key | Required | Value |
 | --- | --- | --- |
-| `format_version` | yes | `1`. A reader refuses any other version. |
+| `format_version` | yes | `1` or `2` (see "Format 2" below). A reader refuses any other version. |
 | `source` | yes | `app` (a set in the research build) or `video` (the desktop video tool). |
 | `camera_position` | yes | `side`, `oblique` or `front`. |
 | `participant_code` | yes | The participant's code (`DEV` by default), never a name or an email. |
@@ -55,12 +55,14 @@ The core writes the columns in the order above; `phase`, `confirmed_errors` and 
 - **Adding** a header key or a column (F2 added the phase, for instance) keeps `format_version` at 1. Older readers ignore the new key or column, and newer readers must accept recordings without it.
 - **Removing, renaming or redefining** a key or column breaks older recordings. That needs a new `format_version` and a reader that still accepts the old one.
 
-## Format 2: ROM trials (designed, not yet in the code)
+## Format 2: ROM trials
 
-Format 2 lets a recording hold one ROM trial (ADR-0016) instead of a set. It is a new version because `exercise`, which format 1 requires, has no value in a trial. Until the ROM slice's ticket implements it, the code reads and writes only format 1; that ticket then folds this section into the tables above.
+Format 2 lets a recording hold one ROM trial (ADR-0016) instead of a set. It is a new version because `exercise`, which format 1 requires, has no value in a trial. The core reads and writes it since SCRUM-86, and the research build writes its sets in it; trials are recorded from SCRUM-92 on. When the ROM slice is finished, this section is folded into the tables above.
 
 - **Readers** accept formats 1 and 2. A format-1 file reads as a set (`kind=set`, `camera_lens=front`).
-- **Writers**: the app writes format 2 for sets and trials alike. The video tool keeps writing format 1, sets only, which stays readable.
+- **Writers**: the app writes format 2 for sets and trials alike. The video tool keeps writing format 1, sets only, which stays readable, in both its steps: the Python writer, and the core's analysis step (`analyzeRecordings`), which writes a `video` recording in format 1. Format 1 cannot hold a trial or a rear lens, so the core refuses to write one in it.
+- **Absent keys**: a format-2 writer writes every key, empty when it has no value, except `exercise` in a trial and `rom_movement` in a set, which are absent. A reader refuses a set with a trial key, and a trial with `exercise`, `beep_timestamp_ms` or `silent_mode`.
+- **New columns** go after the world landmarks, in the order of the table below. A frame of a set holds none of them, and a frame of a trial none of `primary_angle`, `phase` and `confirmed_errors`; a reader refuses one that does.
 
 ### Header keys that change or are new
 
@@ -105,7 +107,7 @@ In a trial, `primary_angle`, `phase` and `confirmed_errors` are empty.
 The research build records every set from `startSet` to `stopSet`, one row per frame analysed during the set, unless recording is off in its research settings (ADR-0013). `SetRecorder` in the research flavor fills the header, and `RecordingStore` (`android/research-recording`, a JVM module only the research build contains) writes the file on its own thread, so recording adds no latency to the analysis.
 
 - **File**: gzipped, in the app's private storage under `files/recordings/`, named after the set's local start time, participant code and exercise: `20261203-101722_DEV_LAT_PULLDOWN.csv.gz`. While the set runs the file ends in `.part`, and it is never listed or exported that way. The research settings list the recordings and export them all through the Android share sheet, then offer to delete them.
-- **Header**: `source` is `app`. `silent_mode` is the workout session's, which Dart passes with `startSet`; Kotlin writes it here and changes nothing else for it (ADR-0007). `camera_position` is the one P07 recommends for the exercise (`oblique` for the leg press, `side` for the other two); the app cannot tell where the phone actually stands. `participant_code` comes from the research settings: letters, digits, `-` and `_`, up to 12 characters, as long as the account's `research_code` (Diseño §8). `measured_side` is the side fixed for the set: the one P08 chose, or, for a set started before framing was valid, the one chosen during the set; the header is written once it is known. `model_variant` is the model actually loaded, and it holds for the whole set: the app analyses with one fixed variant, which the research build's `debug.gymassistant.model` system property (`full` or `lite`, set with `adb shell setprop`) replaces when the app starts; an invalid value is ignored with a warning in the log. `fps` is the frame rate the camera is asked for (30): with the latest-frame strategy, fewer frames may be analysed, so the timestamps are the reference. `app_version` is the `pubspec.yaml` version, without the research build's `-research` suffix.
+- **Header**: format 2, with `kind=set` and `camera_lens=front`. `source` is `app`. `silent_mode` is the workout session's, which Dart passes with `startSet`; Kotlin writes it here and changes nothing else for it (ADR-0007). `camera_position` is the one P07 recommends for the exercise (`oblique` for the leg press, `side` for the other two); the app cannot tell where the phone actually stands. `participant_code` comes from the research settings: letters, digits, `-` and `_`, up to 12 characters, as long as the account's `research_code` (Diseño §8). `measured_side` is the side fixed for the set: the one P08 chose, or, for a set started before framing was valid, the one chosen during the set; the header is written once it is known. `model_variant` is the model actually loaded, and it holds for the whole set: the app analyses with one fixed variant, which the research build's `debug.gymassistant.model` system property (`full` or `lite`, set with `adb shell setprop`) replaces when the app starts; an invalid value is ignored with a warning in the log. `fps` is the frame rate the camera is asked for (30): with the latest-frame strategy, fewer frames may be analysed, so the timestamps are the reference. `app_version` is the `pubspec.yaml` version, without the research build's `-research` suffix.
 - **Beep**: when recording starts, a 200 ms tone plays (`ToneGenerator`, `TONE_PROP_BEEP`), and `beep_timestamp_ms` holds the moment it was asked to play, on the frames' clock; the sound starts a few milliseconds later. It is empty if the phone could not play it. No beep plays when recording is off.
 
 ## Repetitions and errors

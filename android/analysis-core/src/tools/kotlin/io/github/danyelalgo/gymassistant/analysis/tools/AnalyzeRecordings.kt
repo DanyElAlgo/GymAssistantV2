@@ -1,6 +1,7 @@
 package io.github.danyelalgo.gymassistant.analysis.tools
 
 import io.github.danyelalgo.gymassistant.analysis.LandmarkRecordingFormat
+import io.github.danyelalgo.gymassistant.analysis.RecordingSource
 import io.github.danyelalgo.gymassistant.analysis.RulesLoader
 import io.github.danyelalgo.gymassistant.analysis.analyzedWith
 import java.io.File
@@ -15,6 +16,9 @@ import kotlin.system.exitProcess
  *
  * Arguments: `<rules version> <output dir> <recording>...`. A recording may be plain CSV or
  * gzipped (`.gz`), and may already be analysed, in which case its analysis is replaced.
+ *
+ * The video tool writes format 1 in both its steps, so a `video` recording stays in format 1;
+ * any other is written in the current format.
  */
 fun main(args: Array<String>) {
     if (args.size < 3) {
@@ -29,10 +33,15 @@ fun main(args: Array<String>) {
     for (path in args.drop(2)) {
         val input = File(path)
         val recording = readRecordingFile(input)
-        val analyzed = recording.analyzedWith(rules.forExercise(recording.header.exercise))
+        val analyzed = recording.analyzedWith(rules.forExercise(recording.header.setExercise()))
         val name = recordingName(input)
         val output = File(outputDir, "$name.csv.gz")
-        GZIPOutputStream(output.outputStream()).writer(Charsets.UTF_8).buffered().use { LandmarkRecordingFormat.write(analyzed, it) }
+        val formatVersion = if (analyzed.header.source == RecordingSource.VIDEO) {
+            LandmarkRecordingFormat.SET_ONLY_FORMAT_VERSION
+        } else {
+            LandmarkRecordingFormat.FORMAT_VERSION
+        }
+        GZIPOutputStream(output.outputStream()).writer(Charsets.UTF_8).buffered().use { LandmarkRecordingFormat.write(analyzed, it, formatVersion) }
         val valid = analyzed.frames.count { it.framingValid == true }
         println("$name: ${analyzed.frames.size} frames, $valid with valid framing, measured side ${analyzed.header.measuredSide?.code ?: "none"}")
     }

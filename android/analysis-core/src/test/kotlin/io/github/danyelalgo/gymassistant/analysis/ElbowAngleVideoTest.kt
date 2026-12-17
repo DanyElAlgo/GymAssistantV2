@@ -79,7 +79,7 @@ class ElbowAngleVideoTest {
     /** [recording]'s frames through the core's entry point, as one set unless [inSet] is false. */
     private fun replay(recording: LandmarkRecording, inSet: Boolean = true): List<FrameAnalysis> {
         val header = recording.header
-        val analyzer = PoseAnalyzer(shippedRules(header.rulesVersion!!).forExercise(header.exercise))
+        val analyzer = PoseAnalyzer(shippedRules(header.rulesVersion!!).forExercise(header.setExercise()))
         if (inSet) analyzer.startSet()
         return analyzer.analyzeAll(recording.frames.map { it.pose(header) })
     }

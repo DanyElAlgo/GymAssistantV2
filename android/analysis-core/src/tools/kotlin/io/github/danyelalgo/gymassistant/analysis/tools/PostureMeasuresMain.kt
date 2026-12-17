@@ -26,7 +26,7 @@ fun main(args: Array<String>) {
     utf8Out.println("| --- | --- | --- | --- | --- | --- | --- |")
     for (file in recordingFiles(args.drop(1))) {
         val recording = readRecordingFile(file)
-        for (measures in PostureMeasures.of(recording, rules.forExercise(recording.header.exercise))) {
+        for (measures in PostureMeasures.of(recording, rules.forExercise(recording.header.setExercise()))) {
             utf8Out.println(
                 "| ${recordingName(file)} | ${measures.number} | ${measures.mostWristBehindEar?.let { format(it, 3) } ?: "none"} | " +
                     "${measures.longestBehindEarMs} | ${format(measures.leastLean, 1)} to ${format(measures.mostLean, 1)} | " +

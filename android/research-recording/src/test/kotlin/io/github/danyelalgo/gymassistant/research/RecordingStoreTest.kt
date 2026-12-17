@@ -1,6 +1,7 @@
 package io.github.danyelalgo.gymassistant.research
 
 import io.github.danyelalgo.gymassistant.analysis.BodyLandmark
+import io.github.danyelalgo.gymassistant.analysis.CameraLens
 import io.github.danyelalgo.gymassistant.analysis.CameraPosition
 import io.github.danyelalgo.gymassistant.analysis.ErrorCode
 import io.github.danyelalgo.gymassistant.analysis.Exercise
@@ -10,6 +11,7 @@ import io.github.danyelalgo.gymassistant.analysis.ModelVariant
 import io.github.danyelalgo.gymassistant.analysis.Phase
 import io.github.danyelalgo.gymassistant.analysis.RecordedFrame
 import io.github.danyelalgo.gymassistant.analysis.RecordingHeader
+import io.github.danyelalgo.gymassistant.analysis.RecordingKind
 import io.github.danyelalgo.gymassistant.analysis.RecordingSource
 import io.github.danyelalgo.gymassistant.analysis.Side
 import io.github.danyelalgo.gymassistant.analysis.WorldLandmark
@@ -40,6 +42,23 @@ class RecordingStoreTest {
 
         val stored = store.recordings().single()
         assertEquals(LandmarkRecording(header, frames), read(store.file(stored.name)))
+    }
+
+    @Test
+    fun `a set is stored in format 2, as a set from the front camera`() {
+        val store = RecordingStore(directory, writes = Executor(Runnable::run))
+
+        val recording = store.start(header, startedAt = LocalDateTime.of(2026, 12, 3, 10, 17, 22))
+        simulatedSet().forEach { recording.record(it, header.measuredSide) }
+        recording.finish()
+
+        val file = store.file(store.recordings().single().name)
+        val keys = GZIPInputStream(file.inputStream()).reader().use { it.readLines() }.takeWhile { it.startsWith("#") }
+        assertEquals("# format_version=2", keys.first())
+        assertTrue("# kind=set" in keys && "# camera_lens=front" in keys, keys.toString())
+        val stored = read(file).header
+        assertEquals(RecordingKind.SET, stored.kind)
+        assertEquals(CameraLens.FRONT, stored.cameraLens)
     }
 
     @Test

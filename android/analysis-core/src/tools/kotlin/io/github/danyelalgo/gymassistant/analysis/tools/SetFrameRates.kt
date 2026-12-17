@@ -29,7 +29,7 @@ fun main(args: Array<String>) {
     for ((name, header, rate) in sets) {
         val share = if (rate.wholeSeconds == 0) 0.0 else rate.secondsBelowTarget * 100.0 / rate.wholeSeconds
         utf8Out.println(
-            "| $name | ${header.exercise.code} | ${header.modelVariant} | ${rate.frames} | ${format(rate.spanMs / 1000.0)} | " +
+            "| $name | ${header.setExercise().code} | ${header.modelVariant} | ${rate.frames} | ${format(rate.spanMs / 1000.0)} | " +
                 "${format(rate.framesPerSecond)} | ${rate.secondsBelowTarget} of ${rate.wholeSeconds} (${format(share)} %) |",
         )
     }
