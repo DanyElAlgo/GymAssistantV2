@@ -44,11 +44,13 @@ void main() {
     ]);
   });
 
-  test('framing events arrive typed, with the missing body points by name and the measured side', () async {
+  test('framing events arrive typed, with the missing body points by name, the measured side and the start position',
+      () async {
     emit([
-      {'type': 'framing', 't': 1700000000100, 'person_detected': false, 'is_valid': false, 'missing_points': ['shoulder', 'elbow', 'wrist'], 'measured_side': null},
-      {'type': 'framing', 't': 1700000000200, 'person_detected': true, 'is_valid': false, 'missing_points': ['knee'], 'measured_side': null},
-      {'type': 'framing', 't': 1700000002300, 'person_detected': true, 'is_valid': true, 'missing_points': <Object?>[], 'measured_side': 'right'},
+      {'type': 'framing', 't': 1700000000100, 'person_detected': false, 'is_valid': false, 'missing_points': ['shoulder', 'elbow', 'wrist'], 'measured_side': null, 'in_start_position': false},
+      {'type': 'framing', 't': 1700000000200, 'person_detected': true, 'is_valid': false, 'missing_points': ['knee'], 'measured_side': null, 'in_start_position': false},
+      {'type': 'framing', 't': 1700000002300, 'person_detected': true, 'is_valid': true, 'missing_points': <Object?>[], 'measured_side': 'right', 'in_start_position': false},
+      {'type': 'framing', 't': 1700000002400, 'person_detected': true, 'is_valid': true, 'missing_points': <Object?>[], 'measured_side': 'right', 'in_start_position': true},
     ]);
 
     final received = await ChannelAnalysisBridge().events.toList();
@@ -59,15 +61,17 @@ void main() {
         personDetected: false,
         isValid: false,
         missingPoints: [BodyPoint.shoulder, BodyPoint.elbow, BodyPoint.wrist],
+        inStartPosition: false,
       ),
-      FramingEvent(emittedAtMs: 1700000000200, personDetected: true, isValid: false, missingPoints: [BodyPoint.knee]),
-      FramingEvent(emittedAtMs: 1700000002300, personDetected: true, isValid: true, missingPoints: [], measuredSide: Side.right),
+      FramingEvent(emittedAtMs: 1700000000200, personDetected: true, isValid: false, missingPoints: [BodyPoint.knee], inStartPosition: false),
+      FramingEvent(emittedAtMs: 1700000002300, personDetected: true, isValid: true, missingPoints: [], measuredSide: Side.right, inStartPosition: false),
+      FramingEvent(emittedAtMs: 1700000002400, personDetected: true, isValid: true, missingPoints: [], measuredSide: Side.right, inStartPosition: true),
     ]);
   });
 
   test('the ear, the nose, the heel and the foot index arrive as body points', () async {
     emit([
-      {'type': 'framing', 't': 1700000000100, 'person_detected': true, 'is_valid': false, 'missing_points': ['ear', 'nose', 'heel', 'foot_index'], 'measured_side': null},
+      {'type': 'framing', 't': 1700000000100, 'person_detected': true, 'is_valid': false, 'missing_points': ['ear', 'nose', 'heel', 'foot_index'], 'measured_side': null, 'in_start_position': false},
     ]);
 
     final received = await ChannelAnalysisBridge().events.toList();
@@ -78,6 +82,7 @@ void main() {
         personDetected: true,
         isValid: false,
         missingPoints: [BodyPoint.ear, BodyPoint.nose, BodyPoint.heel, BodyPoint.footIndex],
+        inStartPosition: false,
       ),
     ]);
   });

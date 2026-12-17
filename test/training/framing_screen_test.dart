@@ -127,25 +127,17 @@ void main() {
     expect(bridge.checkFramingCalls, [(exercise: Exercise.latPulldown, rulesVersion: activeRulesVersion)]);
   });
 
-  testWidgets('the start button stays locked until framing is valid, and locks again when it is lost', (tester) async {
+  testWidgets('it says when framing is valid, and stops saying so when it is lost', (tester) async {
     final bridge = FakeAnalysisBridge();
     await pumpApp(tester, bridge: bridge);
     await openFraming(tester);
 
-    expect(isEnabled(tester, startButton), isFalse);
-
-    bridge.emit(framing(missing: [BodyPoint.wrist]));
-    await tester.pumpAndSettle();
-    expect(isEnabled(tester, startButton), isFalse);
-
     bridge.emit(framing(isValid: true, side: Side.left));
     await tester.pumpAndSettle();
-    expect(isEnabled(tester, startButton), isTrue);
     expect(find.text('Listo, puedes empezar'), findsOneWidget);
 
     bridge.emit(framing(missing: [BodyPoint.elbow]));
     await tester.pumpAndSettle();
-    expect(isEnabled(tester, startButton), isFalse);
     expect(find.text('Listo, puedes empezar'), findsNothing);
   });
 
@@ -203,7 +195,6 @@ void main() {
 
     expect(find.text('No veo a nadie. Ponte frente a la cámara.'), findsOneWidget);
     expect(find.textContaining('Fuera de la imagen'), findsNothing);
-    expect(isEnabled(tester, startButton), isFalse);
   });
 
   testWidgets('with every body point in view but not yet for long enough, it asks to hold the position', (tester) async {
@@ -215,7 +206,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Mantén la posición…'), findsOneWidget);
-    expect(isEnabled(tester, startButton), isFalse);
   });
 
   testWidgets('an invalid rules file explains that the analysis cannot start', (tester) async {

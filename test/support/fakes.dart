@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:gymassistant/analysis/analysis_bridge.dart';
 import 'package:gymassistant/analysis/analysis_event.dart';
 import 'package:gymassistant/analysis/camera_permission.dart';
+import 'package:gymassistant/feedback/tone_player.dart';
 import 'package:gymassistant/preferences/preferences_service.dart';
 import 'package:gymassistant/research/research_bridge.dart';
 import 'package:gymassistant/training/exercise.dart';
@@ -195,4 +196,18 @@ class FakeResearchBridge implements ResearchBridge {
     deleted.add(names);
     stored.removeWhere((recording) => names.contains(recording.name));
   }
+}
+
+/// A [TonePlayer] that plays nothing and records what it was asked to load and play.
+class FakeTonePlayer implements TonePlayer {
+  final preloaded = <Tone>[];
+
+  /// The tones played, in order.
+  final played = <Tone>[];
+
+  @override
+  Future<void> preload(Tone tone) async => preloaded.add(tone);
+
+  @override
+  Future<void> play(Tone tone) async => played.add(tone);
 }

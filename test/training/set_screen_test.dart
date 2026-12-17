@@ -163,20 +163,6 @@ void main() {
     expect(finishButton, findsNothing);
   });
 
-  testWidgets('a second tap on the start button starts only one set', (tester) async {
-    final bridge = FakeAnalysisBridge();
-    await pumpApp(tester, bridge: bridge);
-    await openFraming(tester);
-    bridge.emit(framing(isValid: true, side: Side.left));
-    await tester.pumpAndSettle();
-
-    await tester.tap(startButton);
-    await tester.tap(startButton, warnIfMissed: false);
-    await tester.pumpAndSettle();
-
-    expect(bridge.startSetCalls, hasLength(1));
-  });
-
   testWidgets('P09 counts from 0, one more as each repetition closes', (tester) async {
     final bridge = FakeAnalysisBridge();
     await pumpApp(tester, bridge: bridge);
@@ -240,14 +226,7 @@ void main() {
     testWidgets('the counter and the phase are translated (${locale.languageCode})', (tester) async {
       final bridge = FakeAnalysisBridge();
       await pumpApp(tester, bridge: bridge, locale: locale);
-      await tester.tap(find.text(exercise));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text(openCamera));
-      await tester.pumpAndSettle();
-      bridge.emit(framing(isValid: true, side: Side.left));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, start));
-      await tester.pumpAndSettle();
+      await openSet(tester, bridge, exercise: exercise, openCamera: openCamera, start: start);
 
       bridge.emit(const PhaseEvent(emittedAtMs: 0, phase: Phase.turnaround));
       bridge.emit(repetition(1));

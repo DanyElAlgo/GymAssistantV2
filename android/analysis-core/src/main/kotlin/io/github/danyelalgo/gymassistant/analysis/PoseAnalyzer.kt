@@ -7,7 +7,10 @@ package io.github.danyelalgo.gymassistant.analysis
  * every required body point when no person was detected. [measuredSide] is known while
  * [framingValid], and throughout a set once chosen. [primaryAngle], in degrees, is the
  * exercise's primary angle on the measured side from filtered coordinates; null while framing
- * is not valid. During a set, [phase] is the repetition's phase after this frame (DE-01),
+ * is not valid. [inStartPosition] says whether the user holds the start position: framing is
+ * valid and the primary angle is in the exercise's start band; it is reported before a set as
+ * well as during one, so the app can wait for the start position to start the set (HU-34). During
+ * a set, [phase] is the repetition's phase after this frame (DE-01),
  * [phasesEntered] the phases the frame went into, in order (one frame may cross several
  * thresholds, and [phase] is then the last), [confirmedErrors] the posture errors it confirmed,
  * in the rules file's order, and [repetition] the repetition it closed, if any. Outside a set,
@@ -19,6 +22,7 @@ data class FrameAnalysis(
     val missingPoints: List<BodyPoint>,
     val measuredSide: Side?,
     val primaryAngle: Double?,
+    val inStartPosition: Boolean = false,
     val phase: Phase? = null,
     val phasesEntered: List<Phase> = emptyList(),
     val confirmedErrors: List<ConfirmedError> = emptyList(),
@@ -120,7 +124,14 @@ class PoseAnalyzer(private val config: ExerciseConfig) {
         val angle = body?.let { config.exercise.primaryAngle.let { (start, vertex, end) -> jointAngle(it[start], it[vertex], it[end]) } }
         return withRepetitions(
             pose.timestampMs,
-            FrameAnalysis(personDetected = true, framingValid = side != null, missingPoints = emptyList(), measuredSide = side, primaryAngle = angle),
+            FrameAnalysis(
+                personDetected = true,
+                framingValid = side != null,
+                missingPoints = emptyList(),
+                measuredSide = side,
+                primaryAngle = angle,
+                inStartPosition = angle != null && angle in config.startBand,
+            ),
             body,
         )
     }

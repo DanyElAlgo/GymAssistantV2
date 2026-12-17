@@ -76,6 +76,7 @@ class ChannelAnalysisBridge implements AnalysisBridge {
           // Both sides list the same body points; one this version doesn't know is left out.
           missingPoints: (map['missing_points']! as List<Object?>).map((code) => BodyPoint.fromCode(code! as String)).nonNulls.toList(),
           measuredSide: Side.fromCode(map['measured_side'] as String?),
+          inStartPosition: map['in_start_position']! as bool,
         ),
       'phase' => switch (Phase.fromCode(map['phase'] as String?)) {
           final phase? => PhaseEvent(emittedAtMs: emittedAtMs, phase: phase),
