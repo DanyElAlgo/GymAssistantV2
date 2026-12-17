@@ -14,7 +14,8 @@ class RulesLoaderTest {
 
     @Test
     fun `every rules file the app ships is valid and declares the version in its name`() {
-        val shipped = rulesDir.listFiles { file -> file.name.endsWith(".json") }.orEmpty()
+        // The ROM rules files share the folder; RomRulesLoaderTest loads them.
+        val shipped = rulesDir.listFiles { file -> file.name.endsWith(".json") && !file.name.startsWith("rom_") }.orEmpty()
         assertTrue(shipped.isNotEmpty(), "No rules files in $rulesDir")
 
         for (file in shipped) {

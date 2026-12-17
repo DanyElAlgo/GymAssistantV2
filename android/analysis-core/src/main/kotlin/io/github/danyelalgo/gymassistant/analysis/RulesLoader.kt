@@ -2,13 +2,7 @@ package io.github.danyelalgo.gymassistant.analysis
 
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.doubleOrNull
-import kotlinx.serialization.json.longOrNull
 
 /**
  * What one exercise is analysed with, taken from one rules file (Diseño §8.5, ADR-0006).
@@ -101,15 +95,7 @@ object RulesLoader {
         if (minVisibility !in 0.0..1.0) throw InvalidRulesException("min_visibility must be between 0 and 1")
         val minValidFramingMs = root.integer("min_valid_framing_ms")
         if (minValidFramingMs <= 0) throw InvalidRulesException("min_valid_framing_ms must be positive")
-        val filter = root.obj("one_euro_filter").let { entry ->
-            OneEuroParameters(
-                minCutoffHz = entry.number("min_cutoff_hz"),
-                beta = entry.number("beta"),
-                dCutoffHz = entry.number("d_cutoff_hz"),
-            )
-        }
-        if (filter.minCutoffHz <= 0 || filter.dCutoffHz <= 0) throw InvalidRulesException("The 1€ filter cutoffs must be positive")
-        if (filter.beta < 0) throw InvalidRulesException("The 1€ filter beta must not be negative")
+        val filter = root.oneEuroFilter("one_euro_filter")
 
         val exercises = mutableMapOf<Exercise, ExerciseConfig>()
         for (element in root.array("exercises")) {
@@ -220,36 +206,4 @@ object RulesLoader {
             if (unused.isNotEmpty()) throw InvalidRulesException("$code has thresholds it does not use: ${unused.joinToString()}")
         }
     }
-
-    private fun JsonObject.field(name: String): JsonElement {
-        val value = get(name) ?: throw InvalidRulesException("Missing field $name")
-        if (value is JsonNull) throw InvalidRulesException("Field $name is null")
-        return value
-    }
-
-    private fun JsonObject.string(name: String) = field(name).asString(name)
-
-    private fun JsonObject.number(name: String): Double =
-        (field(name) as? JsonPrimitive)?.takeUnless { it.isString }?.doubleOrNull
-            ?: throw InvalidRulesException("Field $name must be a number")
-
-    /** A joint angle, in degrees. */
-    private fun JsonObject.angle(name: String): Double =
-        number(name).also { if (it !in 0.0..180.0) throw InvalidRulesException("Field $name must be a joint angle from 0 to 180") }
-
-    private fun JsonObject.integer(name: String): Long =
-        (field(name) as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull
-            ?: throw InvalidRulesException("Field $name must be an integer")
-
-    private fun JsonObject.obj(name: String): JsonObject = field(name).asObject(name)
-
-    private fun JsonObject.array(name: String): JsonArray =
-        field(name) as? JsonArray ?: throw InvalidRulesException("Field $name must be a list")
-
-    private fun JsonElement.asObject(what: String): JsonObject =
-        this as? JsonObject ?: throw InvalidRulesException("Expected an object for $what")
-
-    private fun JsonElement.asString(what: String): String =
-        (this as? JsonPrimitive)?.takeIf { it.isString }?.content
-            ?: throw InvalidRulesException("Expected text for $what")
 }
