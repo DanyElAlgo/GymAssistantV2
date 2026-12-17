@@ -65,7 +65,8 @@ data class SetTotals(val totalRepetitions: Int, val correctRepetitions: Int)
  * - `OUTWARD`→`START` when it enters the band again without reaching the limit: a partial
  *   repetition, not counted.
  * - `TURNAROUND`→`RETURN` when it backs off by more than the hysteresis from the extreme reached.
- * - `RETURN`→`START` when it enters the band: the repetition closes and counts.
+ * - `RETURN`→`START` when it enters the band: the repetition closes and counts, unless it began
+ *   less than [ExerciseConfig.minRepetitionMs] before, when it is not counted, like a partial one.
  * - Framing lost for longer than [ExerciseConfig.maxLostFramingMs] discards the repetition in
  *   progress and sends the machine to `IDLE`; a shorter loss keeps the phase.
  *
@@ -150,7 +151,12 @@ internal class RepetitionStateMachine(private val config: ExerciseConfig) {
         Phase.RETURN -> if (angle in config.startBand) {
             val repetition = checkNotNull(current) { "A repetition returned without beginning" }
             current = null
-            Phase.START to repetition
+            if (timestampMs - repetition.startMs < config.minRepetitionMs) {
+                rules.discardRepetition()
+                Phase.START to null
+            } else {
+                Phase.START to repetition
+            }
         } else {
             null
         }

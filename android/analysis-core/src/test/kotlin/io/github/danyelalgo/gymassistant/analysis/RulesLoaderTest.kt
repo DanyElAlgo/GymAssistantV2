@@ -86,6 +86,23 @@ class RulesLoaderTest {
     }
 
     @Test
+    fun `the shipped rules 0_4_0 add a minimum repetition duration to the lat pulldown only, and change nothing else`() {
+        val rules = RulesLoader.parse(File(rulesDir, "rules_v0.4.0.json").readText(), expectedVersion = "0.4.0")
+        val previous = RulesLoader.parse(File(rulesDir, "rules_v0.3.0.json").readText(), expectedVersion = "0.3.0")
+
+        // SCRUM-77: in the research-build set 20261217-101344_ERRORTEST-01_LAT_PULLDOWN, standing up
+        // to end the set dipped the elbow to 109.5° and back into the start band in 0.27 s, and
+        // counted. The quickest real pulls of the Lite fixtures, as the repetitionErrors tool reads
+        // them, take 0.6 s (side_correct) and 0.9 s (side_behind-neck and side_mix).
+        assertEquals(previous.forExercise(Exercise.LAT_PULLDOWN).copy(version = "0.4.0", minRepetitionMs = 400), rules.forExercise(Exercise.LAT_PULLDOWN))
+        // No recordings of these yet: F2-12 and F2-13 set theirs.
+        for (exercise in listOf(Exercise.LEG_PRESS_45, Exercise.LEG_EXTENSION)) {
+            assertEquals(previous.forExercise(exercise).copy(version = "0.4.0"), rules.forExercise(exercise))
+            assertEquals(0L, rules.forExercise(exercise).minRepetitionMs)
+        }
+    }
+
+    @Test
     fun `the movement's direction follows the limit, so the leg extension's knee opens, the leg press's closes`() {
         val rules = RulesLoader.parse(File(rulesDir, "rules_v0.2.0.json").readText(), expectedVersion = "0.2.0")
 
@@ -201,6 +218,7 @@ class RulesLoaderTest {
         assertRejected(validRules.replace("\"hysteresis\": 10,", ""))
         assertRejected(validRules.replace(Regex(""""start_band": \{[^}]*},"""), ""))
         assertRejected(validRules.replace("\"max_lost_framing_ms\": 1000,", ""))
+        assertRejected(validRules.replace("\"min_repetition_ms\": 0,", ""))
     }
 
     @Test
@@ -222,6 +240,11 @@ class RulesLoaderTest {
     @Test
     fun `a hysteresis that is not positive is rejected`() {
         assertRejected(validRules.replace("\"hysteresis\": 10,", "\"hysteresis\": 0,"))
+    }
+
+    @Test
+    fun `a negative minimum repetition duration is rejected`() {
+        assertRejected(validRules.replace("\"min_repetition_ms\": 0,", "\"min_repetition_ms\": -1,"))
     }
 
     @Test
@@ -326,6 +349,7 @@ class RulesLoaderTest {
               "limit": 115,
               "hysteresis": 10,
               "max_lost_framing_ms": 1000,
+              "min_repetition_ms": 0,
               "rules": []
             },
             {
@@ -335,6 +359,7 @@ class RulesLoaderTest {
               "limit": 110,
               "hysteresis": 10,
               "max_lost_framing_ms": 1000,
+              "min_repetition_ms": 0,
               "rules": [
                 {
                   "error_code": "LPD_BEHIND_NECK",
@@ -360,6 +385,7 @@ class RulesLoaderTest {
               "limit": 135,
               "hysteresis": 10,
               "max_lost_framing_ms": 1000,
+              "min_repetition_ms": 0,
               "rules": []
             }
           ]

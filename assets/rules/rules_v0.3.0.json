@@ -19,6 +19,7 @@
       "limit": 115,
       "hysteresis": 10,
       "max_lost_framing_ms": 1000,
+      "min_repetition_ms": 0,
       "rules": []
     },
     {
@@ -28,6 +29,7 @@
       "limit": 110,
       "hysteresis": 10,
       "max_lost_framing_ms": 1000,
+      "min_repetition_ms": 0,
       "rules": [
         {
           "error_code": "LPD_BEHIND_NECK",
@@ -53,6 +55,7 @@
       "limit": 135,
       "hysteresis": 10,
       "max_lost_framing_ms": 1000,
+      "min_repetition_ms": 0,
       "rules": []
     }
   ]
