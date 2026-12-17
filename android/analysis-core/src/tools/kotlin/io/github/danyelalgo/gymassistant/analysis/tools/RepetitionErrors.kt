@@ -1,12 +1,15 @@
 package io.github.danyelalgo.gymassistant.analysis.tools
 
+import io.github.danyelalgo.gymassistant.analysis.RulesLoader
+import java.io.File
 import java.util.Locale
 import kotlin.system.exitProcess
 
 /**
  * Prints, for each analysed landmark recording given, its repetitions and their posture errors
  * as the app decided them ([SetRepetitions]), as a Markdown table, then the set's correct share,
- * how many repetitions carry each error, and what was not counted.
+ * how many repetitions carry each error, and what was not counted. Each recording is read with the
+ * minimum repetition duration of the rules version it was analysed with.
  *
  * Arguments: `<recording or directory>...`. A directory stands for its `.csv` and `.csv.gz`
  * recordings.
@@ -17,10 +20,13 @@ fun main(args: Array<String>) {
         System.err.println("Usage: repetitionErrors <recording or directory>...")
         exitProcess(2)
     }
+    val rulesDir = File(System.getProperty("rulesDir") ?: error("The rulesDir system property is not set"))
     for (file in files) {
         val recording = readRecordingFile(file)
         val header = recording.header
-        val set = SetRepetitions.of(recording)
+        val rulesVersion = requireNotNull(header.rulesVersion) { "${file.name} names no rules version: it was not analysed" }
+        val rules = RulesLoader.parse(File(rulesDir, "rules_v$rulesVersion.json").readText(), expectedVersion = rulesVersion)
+        val set = SetRepetitions.of(recording, rules.forExercise(header.exercise).minRepetitionMs)
         val silent = when (header.silentMode) {
             true -> "silent"
             false -> "not silent"
@@ -28,7 +34,7 @@ fun main(args: Array<String>) {
         }
         utf8Out.println("## ${recordingName(file)}")
         utf8Out.println()
-        utf8Out.println("${header.exercise.code}, rules ${header.rulesVersion ?: "unknown"}, ${header.modelVariant}, $silent.")
+        utf8Out.println("${header.exercise.code}, rules $rulesVersion, ${header.modelVariant}, $silent.")
         utf8Out.println()
         utf8Out.println("| Repetition | Start (s) | Duration (s) | Errors |")
         utf8Out.println("| --- | --- | --- | --- |")
@@ -44,7 +50,8 @@ fun main(args: Array<String>) {
         }
         val uncounted = set.uncountedErrors.joinToString(", ") { it.code }.ifEmpty { "none" }
         utf8Out.println(
-            "Not counted: ${set.partialRanges} partial ranges, ${set.discarded} repetitions cut by a framing loss; " +
+            "Not counted: ${set.partialRanges} partial ranges, ${set.discarded} repetitions cut by a framing loss, " +
+                "${set.tooShort} shorter than the minimum duration; " +
                 "errors confirmed outside a counted repetition: $uncounted.",
         )
         utf8Out.println()

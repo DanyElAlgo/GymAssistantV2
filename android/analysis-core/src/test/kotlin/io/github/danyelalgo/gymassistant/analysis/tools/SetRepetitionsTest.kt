@@ -47,6 +47,7 @@ class SetRepetitionsTest {
                 frame(1_900, RETURN, ErrorCode.LPD_BEHIND_NECK),
                 frame(2_000, START),
             ),
+            minRepetitionMs = 0,
         )
 
         assertEquals(
@@ -73,6 +74,7 @@ class SetRepetitionsTest {
                 frame(500, RETURN),
                 frame(600, START),
             ),
+            minRepetitionMs = 0,
         )
 
         assertEquals(listOf(ErrorCode.LPD_BEHIND_NECK), set.repetitions.single().errors)
@@ -94,12 +96,46 @@ class SetRepetitionsTest {
                 frame(900, RETURN),
                 frame(1_000, START),
             ),
+            minRepetitionMs = 0,
         )
 
         assertEquals(listOf(RecordedRepetition(number = 1, startMs = 700, durationMs = 300, errors = emptyList())), set.repetitions)
         assertEquals(1, set.partialRanges)
         assertEquals(1, set.discarded)
         assertEquals(listOf(ErrorCode.LPD_BEHIND_NECK, ErrorCode.LPD_TORSO_SWING, ErrorCode.LPD_BEHIND_NECK), set.uncountedErrors)
+    }
+
+    @Test
+    fun `a repetition back in the start band sooner than the minimum duration is not counted, and neither are its errors`() {
+        val set = SetRepetitions.of(
+            recording(
+                frame(0, START),
+                frame(100, OUTWARD), // repetition 1 begins
+                frame(300, TURNAROUND),
+                frame(600, RETURN),
+                frame(800, START), // 700 ms: counts
+                frame(900, OUTWARD), // standing up
+                frame(1_000, TURNAROUND, ErrorCode.LPD_BEHIND_NECK),
+                frame(1_100, RETURN),
+                frame(1_200, START), // 300 ms: too short
+                frame(1_300, OUTWARD), // repetition 2 begins
+                frame(1_400, TURNAROUND),
+                frame(1_600, RETURN),
+                frame(1_700, START), // 400 ms, exactly the minimum: counts
+            ),
+            minRepetitionMs = 400,
+        )
+
+        assertEquals(
+            listOf(
+                RecordedRepetition(number = 1, startMs = 100, durationMs = 700, errors = emptyList()),
+                RecordedRepetition(number = 2, startMs = 1_300, durationMs = 400, errors = emptyList()),
+            ),
+            set.repetitions,
+        )
+        assertEquals(1, set.tooShort)
+        assertEquals(0, set.partialRanges)
+        assertEquals(listOf(ErrorCode.LPD_BEHIND_NECK), set.uncountedErrors)
     }
 
     @Test
@@ -113,6 +149,7 @@ class SetRepetitionsTest {
             ),
             partialRanges = 0,
             discarded = 0,
+            tooShort = 0,
             uncountedErrors = emptyList(),
         )
 
@@ -123,6 +160,7 @@ class SetRepetitionsTest {
     @Test
     fun `the repetitions read back from an analysed recording are those the core counted`() {
         val config = config(Exercise.LAT_PULLDOWN).copy(
+            minRepetitionMs = 400,
             requiredPoints = listOf(BodyPoint.SHOULDER, BodyPoint.ELBOW, BodyPoint.WRIST, BodyPoint.EAR, BodyPoint.NOSE, BodyPoint.HIP),
             minValidFramingMs = 0,
             filter = OneEuroParameters(minCutoffHz = 1e9, beta = 0.0, dCutoffHz = 1.0),
@@ -131,7 +169,8 @@ class SetRepetitionsTest {
                 TorsoSwingRule(priority = 2, phases = setOf(Phase.OUTWARD, Phase.TURNAROUND, Phase.RETURN), maxLean = 30.0, maxLeanChange = 5.5),
             ),
         )
-        // Three pulls, 50 ms a frame: clean; the wrist behind the ear at the bottom; leaning 40°, past the 30° allowed.
+        // Three pulls, 50 ms a frame: clean; the wrist behind the ear at the bottom; leaning 40°, past
+        // the 30° allowed. Then standing up: a 300 ms dip past the limit, leaning 40°, too short to count.
         val poses = buildList {
             var t = 0L
             fun hold(elbow: Double, frames: Int, behind: Double = -0.3, lean: Double = 0.0) =
@@ -146,12 +185,14 @@ class SetRepetitionsTest {
             pull(behind = 0.1)
             pull(lean = 40.0)
             hold(171.0, 10)
+            for (elbow in listOf(112.0, 105.0, 105.0, 112.0, 118.0, 124.0, 130.0)) hold(elbow, 1, lean = 40.0)
+            hold(171.0, 10)
         }
         val analyzer = PoseAnalyzer(config).apply { startSet() }
         val counted = poses.mapNotNull { analyzer.analyze(it).repetition }
         val raw = LandmarkRecording(header, poses.map { RecordedFrame(it.timestampMs, it.landmarks, null, null) })
 
-        val read = SetRepetitions.of(raw.analyzedWith(config)).repetitions
+        val read = SetRepetitions.of(raw.analyzedWith(config), minRepetitionMs = 400)
 
         assertEquals(
             listOf(emptyList(), listOf(ErrorCode.LPD_BEHIND_NECK), listOf(ErrorCode.LPD_TORSO_SWING)),
@@ -159,15 +200,16 @@ class SetRepetitionsTest {
         )
         assertEquals(
             counted.map { Triple(it.number, it.durationMs, it.errors.map { error -> error.errorCode }) },
-            read.map { Triple(it.number, it.durationMs, it.errors) },
+            read.repetitions.map { Triple(it.number, it.durationMs, it.errors) },
         )
+        assertEquals(1, read.tooShort)
     }
 
     @Test
     fun `a recording without phases, not analysed or made before SCRUM-70, is refused`() {
         val notAnalysed = LandmarkRecording(header, listOf(RecordedFrame(0, null, null, null), RecordedFrame(100, null, null, null)))
 
-        assertThrows<IllegalArgumentException> { SetRepetitions.of(notAnalysed) }
+        assertThrows<IllegalArgumentException> { SetRepetitions.of(notAnalysed, minRepetitionMs = 0) }
     }
 
     private fun frame(t: Long, phase: Phase, vararg errors: ErrorCode) =
