@@ -1,0 +1,62 @@
+{
+  "version": "0.4.0",
+  "min_visibility": 0.5,
+  "min_valid_framing_ms": 2000,
+  "one_euro_filter": {
+    "min_cutoff_hz": 1.0,
+    "beta": 0.0,
+    "d_cutoff_hz": 1.0
+  },
+  "feedback": {
+    "cooldown_ms": 3000,
+    "display_ms": 2000
+  },
+  "exercises": [
+    {
+      "code": "LEG_PRESS_45",
+      "required_points": ["hip", "knee", "ankle"],
+      "start_band": { "min": 145, "max": 180 },
+      "limit": 115,
+      "hysteresis": 10,
+      "max_lost_framing_ms": 1000,
+      "min_repetition_ms": 0,
+      "rules": []
+    },
+    {
+      "code": "LAT_PULLDOWN",
+      "required_points": ["shoulder", "elbow", "wrist", "ear", "nose", "hip"],
+      "start_band": { "min": 125, "max": 180 },
+      "limit": 110,
+      "hysteresis": 10,
+      "max_lost_framing_ms": 1000,
+      "min_repetition_ms": 400,
+      "rules": [
+        {
+          "error_code": "LPD_BEHIND_NECK",
+          "kind": "frame",
+          "priority": 1,
+          "phases": ["TURNAROUND"],
+          "persistence_ms": 200,
+          "thresholds": { "wrist_behind_ear": 0.0 }
+        },
+        {
+          "error_code": "LPD_TORSO_SWING",
+          "kind": "repetition",
+          "priority": 2,
+          "phases": ["OUTWARD", "TURNAROUND", "RETURN"],
+          "thresholds": { "max_lean": 30, "max_lean_change": 5.5 }
+        }
+      ]
+    },
+    {
+      "code": "LEG_EXTENSION",
+      "required_points": ["hip", "knee", "ankle"],
+      "start_band": { "min": 60, "max": 115 },
+      "limit": 135,
+      "hysteresis": 10,
+      "max_lost_framing_ms": 1000,
+      "min_repetition_ms": 0,
+      "rules": []
+    }
+  ]
+}

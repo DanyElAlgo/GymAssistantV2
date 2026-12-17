@@ -2,4 +2,4 @@
 /// `assets/rules/rules_v<version>.json`, and every workout session will store it.
 ///
 /// Changing it picks another shipped file; thresholds never live in code.
-const activeRulesVersion = '0.3.0';
+const activeRulesVersion = '0.4.0';

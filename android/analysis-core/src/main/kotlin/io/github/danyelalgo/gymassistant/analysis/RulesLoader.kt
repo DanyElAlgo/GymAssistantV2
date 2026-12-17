@@ -21,7 +21,9 @@ import kotlinx.serialization.json.longOrNull
  * The repetition's phases (DE-01) are set by joint angles of the primary angle, in degrees, 180°
  * with the limb straight: the start position is [startBand], the turnaround is at or past [limit],
  * and an angle must cross a threshold by [hysteresis] to leave the band or the turnaround. A
- * framing loss of up to [maxLostFramingMs] keeps the repetition in progress.
+ * framing loss of up to [maxLostFramingMs] keeps the repetition in progress. A repetition back in
+ * the start band less than [minRepetitionMs] after it began is not counted, so standing up from the
+ * machine, a quick dip past the limit, adds no repetition (SCRUM-77); 0 counts every one.
  *
  * [rules] are the exercise's posture rules, in the rules file's order, which breaks ties between
  * equally frequent errors in the set summary.
@@ -38,6 +40,7 @@ data class ExerciseConfig(
     val hysteresis: Double,
     val maxLostFramingMs: Long,
     val rules: List<PostureRule> = emptyList(),
+    val minRepetitionMs: Long = 0,
 ) {
     /** Which way the primary angle moves away from the start: towards the limit. */
     val direction: MovementDirection
@@ -127,6 +130,8 @@ object RulesLoader {
             if (hysteresis <= 0) throw InvalidRulesException("The hysteresis of $code must be positive")
             val maxLostFramingMs = entry.integer("max_lost_framing_ms")
             if (maxLostFramingMs < 0) throw InvalidRulesException("max_lost_framing_ms of $code must not be negative")
+            val minRepetitionMs = entry.integer("min_repetition_ms")
+            if (minRepetitionMs < 0) throw InvalidRulesException("min_repetition_ms of $code must not be negative")
             val rules = entry.array("rules").map { rule -> parseRule(rule.asObject("a posture rule of $code"), exercise) }
             rules.groupBy { it.errorCode }.filterValues { it.size > 1 }.keys.firstOrNull()?.let { error ->
                 throw InvalidRulesException("${error.code} appears twice in $code")
@@ -146,6 +151,7 @@ object RulesLoader {
                 hysteresis = hysteresis,
                 maxLostFramingMs = maxLostFramingMs,
                 rules = rules,
+                minRepetitionMs = minRepetitionMs,
             )
         }
         val absent = Exercise.entries - exercises.keys

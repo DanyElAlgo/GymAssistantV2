@@ -53,6 +53,20 @@ class RepetitionFixturesTest {
             }
         }
 
+    @TestFactory
+    fun `rules 0_4_0's minimum repetition duration drops none of a lat pulldown recording's repetitions`(): List<DynamicTest> =
+        videoFixtures.filter { it.exercise == Exercise.LAT_PULLDOWN && it.expectedRepetitions > 0 }.map { entry ->
+            dynamicTest(entry.file) {
+                val recording = entry.read()
+                fun repetitionsWith(version: String): List<Repetition> {
+                    val analyzer = PoseAnalyzer(shippedRules(version).forExercise(recording.header.exercise)).apply { startSet() }
+                    return recording.frames.mapNotNull { frame -> analyzer.analyze(frame.pose(recording.header), frame.timestampMs).repetition }
+                }
+
+                assertEquals(repetitionsWith(recording.header.rulesVersion!!), repetitionsWith("0.4.0"), entry.file)
+            }
+        }
+
     /** A recording whose count differs from its manifest's, the count the core gives, and why. */
     private class KnownFailure(val repetitions: Int, val reason: String)
 

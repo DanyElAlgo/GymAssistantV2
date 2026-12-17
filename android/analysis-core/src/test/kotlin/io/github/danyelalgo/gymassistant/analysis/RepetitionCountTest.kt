@@ -76,6 +76,41 @@ class RepetitionCountTest {
     }
 
     @Test
+    fun `a repetition back in the start band sooner than the minimum duration is not counted, nor judged`() {
+        val swing = TorsoSwingRule(priority = 2, phases = setOf(Phase.OUTWARD, Phase.TURNAROUND, Phase.RETURN), maxLean = 30.0, maxLeanChange = 5.5)
+        val set = SyntheticSet(rules = listOf(swing), minRepetitionMs = 400).start(at = 171.0, holdMs = 100)
+
+        // Standing up from the seat: the elbow dips just past the limit and is back within 350 ms, leaning forward.
+        set.lean = 20.0
+        set.frame(112.0) // leaves the band: the repetition would begin here
+        set.frame(109.0)
+        set.frame(109.0)
+        set.frame(112.0)
+        set.frame(116.0)
+        set.frame(120.0)
+        set.frame(124.0)
+        set.frame(130.0) // back in the band 350 ms later
+
+        assertEquals(listOf(Phase.START, Phase.OUTWARD, Phase.TURNAROUND, Phase.RETURN, Phase.START), set.phases)
+        assertTrue(set.repetitions.isEmpty())
+        assertTrue(set.frames.all { it.confirmedErrors.isEmpty() })
+        assertEquals(SetTotals(totalRepetitions = 0, correctRepetitions = 0), set.stop())
+    }
+
+    @Test
+    fun `a repetition exactly as long as the minimum duration counts`() {
+        val set = SyntheticSet(minRepetitionMs = 400).start(at = 171.0, holdMs = 100)
+
+        set.frame(112.0) // the repetition begins
+        set.frame(105.0)
+        repeat(5) { set.frame(100.0) }
+        set.frame(118.0)
+        set.frame(130.0) // back in the band 400 ms later
+
+        assertRepetitions(listOf(Repetition(number = 1, durationMs = 400, errors = emptyList(), minAngle = 100.0, maxAngle = 130.0)), set.repetitions)
+    }
+
+    @Test
     fun `the return is measured from the deepest elbow angle reached, not from the limit`() {
         val set = SyntheticSet().start(at = 171.0)
         set.moveTo(61.0)
@@ -226,6 +261,7 @@ internal class SyntheticSet(
     private val exercise: Exercise = Exercise.LAT_PULLDOWN,
     rules: List<PostureRule> = emptyList(),
     private val frameMs: Long = 50,
+    minRepetitionMs: Long = 0,
 ) {
     private val analyzer = PoseAnalyzer(
         config(exercise).copy(
@@ -233,6 +269,7 @@ internal class SyntheticSet(
             minValidFramingMs = 0,
             filter = OneEuroParameters(minCutoffHz = 1e9, beta = 0.0, dCutoffHz = 1.0),
             rules = rules,
+            minRepetitionMs = minRepetitionMs,
         ),
     )
     var wristBehindEar = -0.3
