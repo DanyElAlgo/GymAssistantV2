@@ -66,6 +66,7 @@ tasks.register<JavaExec>("repetitionErrors") {
     description = "Prints each recording's repetitions with their posture errors, the correct share and each error's share."
     classpath = tools.runtimeClasspath
     mainClass.set("io.github.danyelalgo.gymassistant.analysis.tools.RepetitionErrorsKt")
+    systemProperty("rulesDir", rulesDir)
 }
 
 // What the lat pulldown's posture rules measure in each repetition, to read thresholds off (SCRUM-68).

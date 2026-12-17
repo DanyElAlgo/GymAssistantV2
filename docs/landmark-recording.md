@@ -80,10 +80,12 @@ It takes analysed recordings or directories of them, with absolute paths: the re
 It follows the core's rules on each frame's phase:
 
 - A repetition begins on the frame that leaves `START` for a moving phase.
-- It counts on the frame that enters `START` again from `TURNAROUND` or `RETURN`.
+- It closes on the frame that enters `START` again from `TURNAROUND` or `RETURN`. It counts if it lasted at least the `min_repetition_ms` of the rules version in the recording's header (SCRUM-77). A shorter one, such as standing up from the machine, records the same phases but doesn't count.
 - It doesn't count when it enters `START` from `OUTWARD` (a partial range) or enters `IDLE` (framing lost for too long).
 - An error belongs to the repetition under way on the frame that confirmed it, including the frame that closes it. A repetition rule such as the torso swing is judged on that closing frame, whose phase already reads `START`.
-- Errors confirmed between repetitions, in a partial range or in a repetition cut short were alerted but counted in no repetition. The tool lists them apart.
+- Errors confirmed between repetitions, in a partial range, in a repetition cut short or in one too short were alerted but counted in no repetition. The tool lists them apart.
+
+A recording is read with the rules version it was analysed with, so one made with rules 0.3.0 still counts a quick get-up as a repetition, as the app did then. Re-analyse it with `analyzeRecordings` to see it under a later version.
 
 A frame keeps only the last phase it entered. A frame that went from `OUTWARD` past the limit and back into the band would therefore read as a partial range.
 

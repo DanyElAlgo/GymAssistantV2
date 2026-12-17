@@ -21,15 +21,17 @@ data class RecordedRepetition(val number: Int, val startMs: Long, val durationMs
  * see them on the desktop.
  *
  * [partialRanges] counts movements that left the start band and came back without reaching the
- * limit, and [discarded] the repetitions a long framing loss cut short; neither counts.
+ * limit, [discarded] the repetitions a long framing loss cut short, and [tooShort] those back in
+ * the start band sooner than the rules' minimum repetition duration (SCRUM-77); none of them counts.
  * [uncountedErrors] are the errors confirmed outside a counted repetition, in order: between
- * repetitions, in a partial range or in a discarded repetition. The app alerted them, but no
+ * repetitions, or in a partial range, a discarded repetition or one too short. The app alerted them, but no
  * repetition carries them.
  */
 data class SetRepetitions(
     val repetitions: List<RecordedRepetition>,
     val partialRanges: Int,
     val discarded: Int,
+    val tooShort: Int,
     val uncountedErrors: List<ErrorCode>,
 ) {
     /** The repetitions without errors. */
@@ -44,21 +46,24 @@ data class SetRepetitions(
     companion object {
         /**
          * Reads the repetitions of [recording], which must be analysed: the app's recordings from
-         * SCRUM-70 on, or a video recording after the analysis step.
+         * SCRUM-70 on, or a video recording after the analysis step. [minRepetitionMs] is the
+         * `min_repetition_ms` of the rules version it was analysed with: the recorded phases of a
+         * repetition too short to count are those of one that counts.
          *
          * The core's rules, replayed on each frame's phase (the last one the frame entered):
          * - a repetition begins on the frame that leaves `START` (or `IDLE`) for a moving phase;
-         * - it closes and counts on the frame that enters `START` from `TURNAROUND` or `RETURN`;
+         * - it closes on the frame that enters `START` from `TURNAROUND` or `RETURN`, and counts if
+         *   it lasted at least [minRepetitionMs];
          * - it is a partial range when it enters `START` from `OUTWARD`, and discarded when it
          *   enters `IDLE`;
          * - an error confirmed on a frame belongs to the repetition in progress during that frame,
          *   the frame that begins it and the frame that closes it included, but not the frame that
-         *   ends a partial range or discards it.
+         *   ends a partial range or discards it. The errors of one too short count in none.
          *
          * One frame could in principle go from `OUTWARD` past the limit and back into the band;
          * its last phase alone cannot tell that from a partial range, so it reads as one.
          */
-        fun of(recording: LandmarkRecording): SetRepetitions {
+        fun of(recording: LandmarkRecording, minRepetitionMs: Long): SetRepetitions {
             require(recording.frames.any { it.phase != null }) {
                 "The recording has no phases: it was made before SCRUM-70, or not analysed"
             }
@@ -67,6 +72,7 @@ data class SetRepetitions(
             val uncounted = mutableListOf<ErrorCode>()
             var partialRanges = 0
             var discarded = 0
+            var tooShort = 0
             var current: InProgress? = null
             var previous: Phase? = null
 
@@ -78,12 +84,18 @@ data class SetRepetitions(
                     repetition == null -> uncounted += frame.confirmedErrors
                     phase == Phase.START && previous in REACHED_LIMIT -> {
                         repetition.errors += frame.confirmedErrors
-                        repetitions += RecordedRepetition(
-                            number = repetitions.size + 1,
-                            startMs = repetition.startMs - firstMs,
-                            durationMs = frame.timestampMs - repetition.startMs,
-                            errors = repetition.errors.distinct(),
-                        )
+                        val durationMs = frame.timestampMs - repetition.startMs
+                        if (durationMs < minRepetitionMs) {
+                            tooShort++
+                            uncounted += repetition.errors
+                        } else {
+                            repetitions += RecordedRepetition(
+                                number = repetitions.size + 1,
+                                startMs = repetition.startMs - firstMs,
+                                durationMs = durationMs,
+                                errors = repetition.errors.distinct(),
+                            )
+                        }
                         current = null
                     }
                     phase == Phase.START || phase == Phase.IDLE -> {
@@ -95,7 +107,7 @@ data class SetRepetitions(
                 }
                 previous = phase
             }
-            return SetRepetitions(repetitions, partialRanges, discarded, uncounted)
+            return SetRepetitions(repetitions, partialRanges, discarded, tooShort, uncounted)
         }
 
         private val MOVING = setOf(Phase.OUTWARD, Phase.TURNAROUND, Phase.RETURN)
