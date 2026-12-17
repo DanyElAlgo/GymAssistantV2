@@ -238,6 +238,10 @@ _Avoid_: peak, maximum (the plateau is held, not touched)
 The camera frame of the plateau whose angle is closest to the trial's result, shown with its skeleton and angle until the next trial. It is never saved.
 _Avoid_: photo, snapshot, screenshot
 
+**Goniometer reading** (Lectura del goniómetro):
+The angle a researcher reads on a manual goniometer for the position held in a trial; it is the reference the clinical angle is validated against.
+_Avoid_: ground truth, real angle, manual angle
+
 **Level** (Nivelado):
 The phone held upright, its pitch and roll each within a small tilt of vertical, as a trial requires before it may start.
 _Avoid_: calibrated, aligned
