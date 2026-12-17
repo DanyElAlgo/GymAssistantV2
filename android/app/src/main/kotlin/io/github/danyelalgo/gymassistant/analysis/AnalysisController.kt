@@ -138,11 +138,12 @@ class AnalysisController(
      * [detach]). The set goes on with the framing check P08 started when it is for the same
      * exercise and rules, so the side chosen there is the one measured; otherwise it starts its
      * own. Fails like [checkFraming]. Errors are detected and emitted the same in silent mode:
-     * Dart decides what to show (ADR-0007).
+     * Dart decides what to show (ADR-0007), and [silentMode] only reaches the header of the
+     * set's landmark recording, where null, if Dart did not send it, is written as unknown.
      *
      * In the research build, the set's landmark recording starts here, with its beep (ADR-0013).
      */
-    fun startSet(exerciseCode: String, rulesVersion: String, onDone: (errorCode: String?, message: String?) -> Unit) {
+    fun startSet(exerciseCode: String, rulesVersion: String, silentMode: Boolean?, onDone: (errorCode: String?, message: String?) -> Unit) {
         val config = configFor(exerciseCode, rulesVersion, onDone) ?: return
         val session = this.session?.takeIf { it.config == config } ?: AnalysisSession(config).also { this.session = it }
         synchronized(session) { session.analyzer.startSet() }
@@ -155,6 +156,7 @@ class AnalysisController(
                     analysisSize = analysisSize,
                     fps = CameraCapture.FRAME_RATE.toDouble(),
                     clockMs = capture.clockMs,
+                    silentMode = silentMode,
                 ),
             )
         }

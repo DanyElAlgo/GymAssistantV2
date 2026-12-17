@@ -112,6 +112,7 @@ class PostureMeasuresTest {
                 imageHeight = FRAME_HEIGHT,
                 fps = 20.0,
                 beepTimestampMs = null,
+                silentMode = null,
             ),
             frames,
         )

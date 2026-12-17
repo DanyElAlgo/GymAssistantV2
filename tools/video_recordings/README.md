@@ -11,10 +11,10 @@ Turns the author's lat-pulldown videos into landmark recordings (ADR-0014). The 
    - The rotation stored in the video is applied, so portrait phone videos come out upright.
    - Each frame is scaled down to fit the app's 360×480 analysis frame, keeping its aspect ratio: 1080×1920 becomes 270×480, the app's height and the video's whole field of view. Until F2 the tool used Full and a 480×640 frame (ADR-0014, ADR-0015).
    - Timestamps are `round(frame index × 1000 / fps)`.
-   - It writes a recording with the raw landmarks and no analysis.
-2. **`:analysis-core:analyzeRecordings`** (Kotlin, Gradle) completes each recording with the app's own analysis core and the active rules file, as described under "Analysis" in the format doc, then writes it gzipped. The analysis therefore has one implementation, the app's.
+   - It writes a recording with the raw landmarks and MediaPipe's world landmarks, and no analysis.
+2. **`:analysis-core:analyzeRecordings`** (Kotlin, Gradle) completes each recording with the app's own analysis core and the active rules file, as described under "Analysis" in the format doc, then writes it gzipped. It fills each frame's framing, primary angle, phase and confirmed errors, so a fixture shows what the app decided frame by frame. The analysis therefore has one implementation, the app's.
 
-`make_fixtures.py` runs both steps for every video in the fixtures' `manifest.json`. It also keeps the gzipped Python output of `side_idle` and `no-person` in `recordings/python/`, so the core's reader is tested on what this tool writes.
+`make_fixtures.py` runs both steps for every video in the fixtures' `manifest.json`. It also keeps the gzipped Python output of `side_idle` and `no-person` in `recordings/python/`, so the core's reader is tested on what this tool writes. `recordings/before-scrum-70/side_idle.csv.gz`, the first 90 frames of `side_idle` as committed just before SCRUM-70 (Lite at 270×480, rules 0.3.0), is not regenerated: it checks that recordings without the columns SCRUM-70 added still read.
 
 ## Setup
 
@@ -38,7 +38,7 @@ tools/video_recordings/.venv/Scripts/python tools/video_recordings/make_fixtures
 
 This rewrites every `*.csv.gz` next to `manifest.json`. `--only side_correct.mp4 ...` converts only some of the videos. Then run `./gradlew :analysis-core:test` in `android/`.
 
-To re-run only the analysis, after changing the core or the rules version, the videos aren't needed. The analysis step accepts analysed recordings and replaces their analysis:
+To re-run only the analysis, after changing the core or the rules version, the videos aren't needed. The analysis step accepts analysed recordings and replaces their analysis; world landmarks come only from the video, so a recording made before SCRUM-70 stays without them:
 
 ```sh
 cd android

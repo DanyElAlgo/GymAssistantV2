@@ -41,6 +41,7 @@ internal fun recording(
         imageHeight = height,
         fps = 30.0,
         beepTimestampMs = null,
+        silentMode = null,
     ),
     frames = poses.mapIndexed { index, landmarks -> RecordedFrame(Math.round(index * 1000 / 30.0), landmarks, null, null) },
 )

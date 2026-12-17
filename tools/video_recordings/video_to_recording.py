@@ -3,9 +3,10 @@
 Runs MediaPipe Pose Landmarker in video mode, with one of the model files the app ships
 (Lite by default, the app's fixed variant (ADR-0015); --model full for comparisons), over
 every frame of the video, and writes a landmark recording with source "video" in the format
-of docs/landmark-recording.md. The recording holds the raw landmarks only: the analysis step
-(`./gradlew :analysis-core:analyzeRecordings`) fills in framing, primary angle, measured side
-and rules version with the app's own analysis core. make_fixtures.py runs both steps.
+of docs/landmark-recording.md. The recording holds the raw landmarks and world landmarks only:
+the analysis step (`./gradlew :analysis-core:analyzeRecordings`) fills in framing, primary
+angle, phase, confirmed errors, measured side and rules version with the app's own analysis
+core. make_fixtures.py runs both steps.
 
 Usage:
     python video_to_recording.py VIDEO --exercise LAT_PULLDOWN --camera-position side --output OUT.csv [--model full]
@@ -52,6 +53,8 @@ LANDMARK_NAMES = (
 # Four decimals of a normalised coordinate are a tenth of a pixel at 640 px; enough for the
 # fixtures and it keeps them small.
 DECIMALS = 4
+# World coordinates are in metres: four decimals are a tenth of a millimetre.
+WORLD_DECIMALS = 4
 
 
 def analysis_size(width: int, height: int) -> tuple[int, int]:
@@ -78,6 +81,10 @@ def app_version() -> str:
 
 def landmark_columns() -> list[str]:
     return [f"{name}_{axis}" for name in LANDMARK_NAMES for axis in ("x", "y", "z", "visibility")]
+
+
+def world_landmark_columns() -> list[str]:
+    return [f"{name}_world_{axis}" for name in LANDMARK_NAMES for axis in ("x", "y", "z")]
 
 
 def convert(
@@ -119,7 +126,13 @@ def convert(
             image = mp.Image(image_format=mp.ImageFormat.SRGB, data=cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
             timestamp = frame_timestamp_ms(frames, fps)
             result = landmarker.detect_for_video(image, timestamp)
-            rows.append(landmark_row(timestamp, result.pose_landmarks[0] if result.pose_landmarks else None))
+            rows.append(
+                landmark_row(
+                    timestamp,
+                    result.pose_landmarks[0] if result.pose_landmarks else None,
+                    result.pose_world_landmarks[0] if result.pose_world_landmarks else None,
+                )
+            )
             frames += 1
     capture.release()
     if size is None:
@@ -140,13 +153,13 @@ def convert(
     with output.open("w", encoding="utf-8", newline="\n") as out:
         for key, value in header.items():
             out.write(f"# {key}={value}\n")
-        out.write(",".join(["timestamp_ms", *landmark_columns()]) + "\n")
+        out.write(",".join(["timestamp_ms", *landmark_columns(), *world_landmark_columns()]) + "\n")
         out.writelines(rows)
     return frames
 
 
-def landmark_row(timestamp: int, landmarks) -> str:
-    """One frame's row: its timestamp and 33 landmarks, or empty landmark cells without a person."""
+def landmark_row(timestamp: int, landmarks, world_landmarks) -> str:
+    """One frame's row: its timestamp, 33 landmarks and 33 world landmarks, or empty cells without a person."""
     if landmarks is None:
         cells = [""] * (len(LANDMARK_NAMES) * 4)
     else:
@@ -157,7 +170,15 @@ def landmark_row(timestamp: int, landmarks) -> str:
             for landmark in landmarks
             for value in (landmark.x, landmark.y, landmark.z, landmark.visibility or 0.0)
         ]
-    return ",".join([str(timestamp), *cells]) + "\n"
+    if world_landmarks is None:
+        world_cells = [""] * (len(LANDMARK_NAMES) * 3)
+    else:
+        if len(world_landmarks) != len(LANDMARK_NAMES):
+            raise SystemExit(f"Expected {len(LANDMARK_NAMES)} world landmarks, got {len(world_landmarks)}")
+        world_cells = [
+            f"{value:.{WORLD_DECIMALS}f}" for landmark in world_landmarks for value in (landmark.x, landmark.y, landmark.z)
+        ]
+    return ",".join([str(timestamp), *cells, *world_cells]) + "\n"
 
 
 def main(argv: list[str]) -> None:

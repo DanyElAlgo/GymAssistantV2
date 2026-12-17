@@ -25,7 +25,9 @@ class VideoFixturesTest {
             assertEquals(ModelVariant.LITE, header.modelVariant, entry.file)
             assertNotNull(header.rulesVersion, "${entry.file} has not been analysed")
             assertTrue(recording.frames.size > 30, "${entry.file} has only ${recording.frames.size} frames")
-            assertTrue(recording.frames.all { it.framingValid != null }, "${entry.file} has frames without analysis")
+            assertTrue(recording.frames.all { it.framingValid != null && it.phase != null }, "${entry.file} has frames without analysis")
+            assertTrue(recording.frames.all { (it.landmarks == null) == (it.worldLandmarks == null) }, "${entry.file}: a pose without its world landmarks")
+            assertEquals(null, header.silentMode, "${entry.file} belongs to no workout session")
             assertTrue(recording.frames.zipWithNext().all { (a, b) -> b.timestampMs > a.timestampMs }, "${entry.file}: timestamps do not increase")
             assertTrue(header.imageHeight > header.imageWidth, "${entry.file} is not upright: ${header.imageWidth}×${header.imageHeight}")
             assertEquals(entry.expectedRepetitions, entry.errorListCount, "manifest entry of ${entry.file}: one error list per expected repetition")
@@ -46,7 +48,13 @@ class VideoFixturesTest {
                 assertEquals(null, python.header.rulesVersion, "python/$file should not be analysed")
                 assertTrue(python.frames.all { it.framingValid == null }, "python/$file should not be analysed")
                 assertEquals(python.header.copy(measuredSide = analyzed.header.measuredSide, rulesVersion = analyzed.header.rulesVersion), analyzed.header, file)
-                assertEquals(python.frames.map { it.timestampMs to it.landmarks }, analyzed.frames.map { it.timestampMs to it.landmarks }, file)
+                assertTrue(python.frames.all { it.phase == null && it.confirmedErrors.isEmpty() }, "python/$file should not be analysed")
+                assertTrue(python.frames.all { (it.landmarks == null) == (it.worldLandmarks == null) }, "python/$file: a pose without its world landmarks")
+                assertEquals(
+                    python.frames.map { Triple(it.timestampMs, it.landmarks, it.worldLandmarks) },
+                    analyzed.frames.map { Triple(it.timestampMs, it.landmarks, it.worldLandmarks) },
+                    file,
+                )
             }
         }
 

@@ -2,6 +2,7 @@ package io.github.danyelalgo.gymassistant.analysis
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /** Filling a recording the analysis has not seen (the video tool's first step) with what the core finds. */
@@ -38,6 +39,33 @@ class RecordingAnalysisTest {
     }
 
     @Test
+    fun `the analysis fills each frame's phase and the errors it confirmed, and keeps the world landmarks`() {
+        val behindNeck = BarBehindNeckRule(priority = 1, phases = setOf(Phase.TURNAROUND), persistenceMs = 200, wristBehindEar = 0.0)
+        val config = config(Exercise.LAT_PULLDOWN).copy(
+            requiredPoints = listOf(BodyPoint.SHOULDER, BodyPoint.ELBOW, BodyPoint.WRIST, BodyPoint.EAR, BodyPoint.NOSE, BodyPoint.HIP),
+            rules = listOf(behindNeck),
+        )
+        // One pull, 2° a frame so no frame crosses two thresholds: arms up until framing is valid,
+        // down to 61° and held there with the wrist behind the ear, then up again.
+        val poses = everyTenthOfASecond(0L..2_900L) { t -> latPulldownPose(t, elbow = 171.0) } +
+            everyTenthOfASecond(3_000L..8_400L) { t -> latPulldownPose(t, elbow = maxOf(61.0, 171.0 - (t - 2_900) / 50.0), wristBehindEar = 0.1) } +
+            everyTenthOfASecond(8_500L..14_000L) { t -> latPulldownPose(t, elbow = minOf(171.0, 61.0 + (t - 8_400) / 50.0)) }
+        val world = List(33) { i -> WorldLandmark(0.01f * i, -0.02f * i, 0.005f) }
+        val raw = LandmarkRecording(videoHeader, poses.map { RecordedFrame(it!!.timestampMs, it.landmarks, null, null, worldLandmarks = world) })
+
+        val frames = raw.analyzedWith(config).frames
+
+        assertEquals(
+            listOf(Phase.IDLE, Phase.START, Phase.OUTWARD, Phase.TURNAROUND, Phase.RETURN, Phase.START),
+            frames.map { it.phase }.fold(emptyList<Phase?>()) { phases, phase -> if (phases.lastOrNull() == phase) phases else phases + phase },
+        )
+        val confirming = frames.filter { it.confirmedErrors.isNotEmpty() }
+        assertEquals(listOf(listOf(ErrorCode.LPD_BEHIND_NECK)), confirming.map { it.confirmedErrors })
+        assertEquals(Phase.TURNAROUND, confirming.single().phase)
+        assertTrue(frames.all { it.worldLandmarks == world })
+    }
+
+    @Test
     fun `a recording in which framing never becomes valid has no measured side`() {
         val raw = LandmarkRecording(videoHeader, List(50) { i -> RecordedFrame(i * 100L, null, null, null) })
 
@@ -60,5 +88,6 @@ class RecordingAnalysisTest {
         imageHeight = FRAME_HEIGHT,
         fps = 10.0,
         beepTimestampMs = null,
+        silentMode = null,
     )
 }
