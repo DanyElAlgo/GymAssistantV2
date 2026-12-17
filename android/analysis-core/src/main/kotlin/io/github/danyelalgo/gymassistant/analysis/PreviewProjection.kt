@@ -6,8 +6,10 @@ data class ViewPoint(val x: Float, val y: Float)
 /**
  * Places landmarks from the analysed frame on the camera preview the user sees (ADR-0011).
  *
- * Analysis runs on unmirrored frames, while the front camera preview is mirrored, so the
- * horizontal axis is flipped. Sizes are in upright (portrait-rotated) pixels.
+ * Analysis runs on unmirrored frames, while the front camera preview is mirrored, so with
+ * [mirrored] the horizontal axis is flipped. The rear camera's preview, which ROM measurement
+ * uses (ADR-0011, amended), is not mirrored, and neither is its projection. Sizes are in upright
+ * (portrait-rotated) pixels.
  *
  * The analysis stream (4:3) is taken to cover the whole sensor and the preview stream
  * (16:9) its centred crop, which is how the camera serves streams of different aspect
@@ -21,6 +23,7 @@ class PreviewProjection(
     previewHeight: Int,
     viewWidth: Float,
     viewHeight: Float,
+    private val mirrored: Boolean = true,
 ) {
     // The preview's share of the analysed frame on each axis.
     private val previewSpanX: Float
@@ -49,7 +52,7 @@ class PreviewProjection(
     fun project(x: Float, y: Float): ViewPoint {
         val previewX = (x - (1 - previewSpanX) / 2) / previewSpanX
         val previewY = (y - (1 - previewSpanY) / 2) / previewSpanY
-        val mirroredX = 1 - previewX
-        return ViewPoint(offsetX + mirroredX * shownWidth, offsetY + previewY * shownHeight)
+        val shownX = if (mirrored) 1 - previewX else previewX
+        return ViewPoint(offsetX + shownX * shownWidth, offsetY + previewY * shownHeight)
     }
 }

@@ -160,13 +160,7 @@ class PoseAnalyzer(private val config: ExerciseConfig) {
         if (repetitions == null) measuredSide = null
     }
 
-    private fun missingOn(pose: Pose, side: Side): List<BodyPoint> =
-        config.requiredPoints.filterNot { point -> isSeen(pose.landmarks[point.landmarkIndex(side)]) }
-
-    /** Visible enough, and inside the image: the model also places landmarks it cannot see. */
-    private fun isSeen(landmark: BodyLandmark): Boolean =
-        landmark.visibility >= config.minVisibility && landmark.x in 0f..1f && landmark.y in 0f..1f
-
+    private fun missingOn(pose: Pose, side: Side): List<BodyPoint> = pose.missingPoints(config.requiredPoints, side, config.minVisibility)
 
     /**
      * A framing window in progress: the sides that have seen every required body point in all its
@@ -194,6 +188,17 @@ class PoseAnalyzer(private val config: ExerciseConfig) {
         fun clearestSide(): Side = Side.entries.filter { it in sides }.maxBy { visibilitySums[it.ordinal] }
     }
 }
+
+/**
+ * Those of [points] that [Pose] does not see on [side]. A landmark is seen when it is visible
+ * enough, at least [minVisibility], and inside the image: the model also places landmarks it
+ * cannot see.
+ */
+internal fun Pose.missingPoints(points: List<BodyPoint>, side: Side, minVisibility: Float): List<BodyPoint> =
+    points.filterNot { point ->
+        val landmark = landmarks[point.landmarkIndex(side)]
+        landmark.visibility >= minVisibility && landmark.x in 0f..1f && landmark.y in 0f..1f
+    }
 
 /**
  * The required body points of [config] on [side], frame after frame: each normalised coordinate

@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:gymassistant/analysis/analysis_bridge.dart';
 import 'package:gymassistant/analysis/analysis_event.dart';
+import 'package:gymassistant/analysis/body.dart';
 import 'package:gymassistant/analysis/camera_permission.dart';
+import 'package:gymassistant/analysis/rom.dart';
 import 'package:gymassistant/feedback/tone_player.dart';
 import 'package:gymassistant/preferences/preferences_service.dart';
 import 'package:gymassistant/research/research_bridge.dart';
@@ -19,6 +21,17 @@ class FakeAnalysisBridge implements AnalysisBridge {
   final _events = StreamController<AnalysisEvent>.broadcast();
 
   int startCameraCalls = 0;
+
+  /// The lens of each [startCamera], in order.
+  final startCameraLenses = <CameraLens>[];
+
+  /// What [startRomMode] was asked for, in order.
+  final startRomModeCalls = <({RomMovement movement, Side side, String romRulesVersion})>[];
+
+  /// Thrown by [startRomMode], as the native side would.
+  AnalysisException? startRomModeError;
+
+  int stopRomModeCalls = 0;
   int releaseCameraCalls = 0;
 
   /// What [checkFraming] was asked for, in order.
@@ -48,14 +61,25 @@ class FakeAnalysisBridge implements AnalysisBridge {
   Widget cameraView({required VoidCallback onCreated}) => _FakeCameraView(onCreated: onCreated);
 
   @override
-  Future<void> startCamera() async {
+  Future<void> startCamera({CameraLens lens = CameraLens.front}) async {
     startCameraCalls++;
+    startCameraLenses.add(lens);
     final error = startCameraError;
     if (error != null) throw error;
   }
 
   @override
   Future<void> releaseCamera() async => releaseCameraCalls++;
+
+  @override
+  Future<void> startRomMode({required RomMovement movement, required Side side, required String romRulesVersion}) async {
+    startRomModeCalls.add((movement: movement, side: side, romRulesVersion: romRulesVersion));
+    final error = startRomModeError;
+    if (error != null) throw error;
+  }
+
+  @override
+  Future<void> stopRomMode() async => stopRomModeCalls++;
 
   @override
   Future<AnalysisCapabilities> capabilities() async => const AnalysisCapabilities(modelVariant: ModelVariant.full);

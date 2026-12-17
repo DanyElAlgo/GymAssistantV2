@@ -12,8 +12,9 @@ import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 data class PrimaryAngleReading(val degrees: Double, val landmarkIndex: Int)
 
 /**
- * Draws the latest pose over the mirrored camera preview, mirrored so it lines up with the
- * user's image (ADR-0011). Each segment fades with its landmarks' visibility; no visibility
+ * Draws the latest pose over the camera preview: mirrored over the front camera's mirrored
+ * preview, so it lines up with the user's image, and unmirrored over the rear camera's (ADR-0011,
+ * amended). In ROM measurement only the measured side's body points are drawn. Each segment fades with its landmarks' visibility; no visibility
  * threshold is applied here, since thresholds belong in the rules file (ADR-0006). The primary
  * angle goes beside its joint through [PrimaryAngleLabel], which draws only in the research
  * build (ADR-0013).
@@ -23,6 +24,8 @@ class SkeletonOverlayView(context: Context) : View(context) {
     private var analysisSize: Size? = null
     private var previewSize: Size? = null
     private var angle: PrimaryAngleReading? = null
+    private var mirrored = true
+    private var shownLandmarks: Set<Int>? = null
     private val angleLabel = PrimaryAngleLabel(context)
 
     private val density = resources.displayMetrics.density
@@ -33,12 +36,25 @@ class SkeletonOverlayView(context: Context) : View(context) {
     }
     private val landmarkPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
-    /** Call on the main thread; a null [pose] clears the skeleton, and a null [angle] its label. */
-    fun show(pose: Pose?, analysisSize: Size?, previewSize: Size?, angle: PrimaryAngleReading?) {
+    /**
+     * Call on the main thread; a null [pose] clears the skeleton, and a null [angle] its label.
+     * [mirrored] follows the preview; [shownLandmarks], when given, are the only landmarks drawn,
+     * with the segments between them.
+     */
+    fun show(
+        pose: Pose?,
+        analysisSize: Size?,
+        previewSize: Size?,
+        angle: PrimaryAngleReading?,
+        mirrored: Boolean = true,
+        shownLandmarks: Set<Int>? = null,
+    ) {
         this.pose = pose
         this.analysisSize = analysisSize
         this.previewSize = previewSize
         this.angle = angle
+        this.mirrored = mirrored
+        this.shownLandmarks = shownLandmarks
         invalidate()
     }
 
@@ -53,16 +69,21 @@ class SkeletonOverlayView(context: Context) : View(context) {
             previewHeight = preview.height,
             viewWidth = width.toFloat(),
             viewHeight = height.toFloat(),
+            mirrored = mirrored,
         )
+        val shown = shownLandmarks
         val points = landmarks.map { projection.project(it.x, it.y) }
 
         for (connection in PoseLandmarker.POSE_LANDMARKS) {
             val start = connection.start()
             val end = connection.end()
+            if (shown != null && (start !in shown || end !in shown)) continue
             bonePaint.alpha = alphaOf(minOf(landmarks[start].visibility, landmarks[end].visibility))
             canvas.drawLine(points[start].x, points[start].y, points[end].x, points[end].y, bonePaint)
         }
-        for ((landmark, point) in landmarks.zip(points)) {
+        for ((index, landmark) in landmarks.withIndex()) {
+            if (shown != null && index !in shown) continue
+            val point = points[index]
             landmarkPaint.color = LANDMARK_COLOR
             landmarkPaint.alpha = alphaOf(landmark.visibility)
             canvas.drawCircle(point.x, point.y, 5 * density, landmarkPaint)

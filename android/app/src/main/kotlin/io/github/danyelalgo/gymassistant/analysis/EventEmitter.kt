@@ -42,6 +42,24 @@ class EventEmitter : EventChannel.StreamHandler {
         )
     }
 
+    /**
+     * `framing` in ROM mode (ADR-0016), when the result changes: the same keys as in training. The
+     * measured side is the one the professional chose, and there is no start position in a ROM
+     * trial, so `in_start_position` is false.
+     */
+    fun emitRomFraming(result: RomFrameAnalysis, side: Side) {
+        emit(
+            "framing",
+            mapOf(
+                "person_detected" to result.personDetected,
+                "is_valid" to result.framingValid,
+                "missing_points" to result.missingPoints.map { it.code },
+                "measured_side" to side.code,
+                "in_start_position" to false,
+            ),
+        )
+    }
+
     /** `phase`, for each phase the repetition enters during a set (DE-01), in order. */
     fun emitPhase(phase: Phase) {
         emit("phase", mapOf("phase" to phase.code))

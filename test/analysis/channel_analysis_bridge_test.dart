@@ -5,6 +5,7 @@ import 'package:gymassistant/analysis/analysis_event.dart';
 import 'package:gymassistant/analysis/body.dart';
 import 'package:gymassistant/analysis/channel_analysis_bridge.dart';
 import 'package:gymassistant/analysis/repetition.dart';
+import 'package:gymassistant/analysis/rom.dart';
 import 'package:gymassistant/training/exercise.dart';
 
 const methods = MethodChannel('gymassistant/analysis');
@@ -229,5 +230,72 @@ void main() {
     expect(capabilities.analysisWidth, 480);
     expect(capabilities.analysisHeight, 640);
     expect(capabilities.fps, 21.0);
+  });
+
+  test('startCamera sends the front lens by default, as training always has, and the rear one when asked', () async {
+    final calls = <MethodCall>[];
+    answer((call) async {
+      calls.add(call);
+      return null;
+    });
+    final bridge = ChannelAnalysisBridge();
+
+    await bridge.startCamera();
+    await bridge.startCamera(lens: CameraLens.rear);
+
+    expect(calls.map((call) => call.method), ['startCamera', 'startCamera']);
+    expect(calls.map((call) => call.arguments), [
+      {'lens': 'front'},
+      {'lens': 'rear'},
+    ]);
+  });
+
+  test('startRomMode sends the ROM movement, the side and the ROM rules version, and stopRomMode ends it', () async {
+    final calls = <MethodCall>[];
+    answer((call) async {
+      calls.add(call);
+      return null;
+    });
+    final bridge = ChannelAnalysisBridge();
+
+    await bridge.startRomMode(movement: RomMovement.elbowExtension, side: Side.left, romRulesVersion: '0.1.0');
+    await bridge.stopRomMode();
+
+    expect(calls.map((call) => call.method), ['startRomMode', 'stopRomMode']);
+    expect(calls.first.arguments, {'movement': 'ELBOW_EXTENSION', 'side': 'left', 'romRulesVersion': '0.1.0'});
+    expect(calls.last.arguments, isNull);
+  });
+
+  test('startRomMode refusals arrive with their contract codes', () async {
+    for (final (code, expected) in [
+      ('UNKNOWN_MOVEMENT', AnalysisErrorCode.unknownMovement),
+      ('INVALID_CONFIG', AnalysisErrorCode.invalidConfig),
+    ]) {
+      answer((call) async => throw PlatformException(code: code, message: 'refused'));
+
+      await expectLater(
+        ChannelAnalysisBridge().startRomMode(movement: RomMovement.elbowFlexion, side: Side.right, romRulesVersion: '9.9.9'),
+        throwsA(isA<AnalysisException>().having((e) => e.code, 'code', expected)),
+      );
+    }
+  });
+
+  test('framing in ROM mode arrives typed, with the chosen side and no start position', () async {
+    emit([
+      {'type': 'framing', 't': 1700000000100, 'person_detected': true, 'is_valid': false, 'missing_points': ['wrist', 'ear'], 'measured_side': 'left', 'in_start_position': false},
+    ]);
+
+    final received = await ChannelAnalysisBridge().events.toList();
+
+    expect(received, const [
+      FramingEvent(
+        emittedAtMs: 1700000000100,
+        personDetected: true,
+        isValid: false,
+        missingPoints: [BodyPoint.wrist, BodyPoint.ear],
+        measuredSide: Side.left,
+        inStartPosition: false,
+      ),
+    ]);
   });
 }

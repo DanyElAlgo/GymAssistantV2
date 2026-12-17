@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 import '../l10n/app_localizations.dart';
+import '../routing/app_router.dart';
 import 'research_bridge.dart';
 
 /// Research build only (ADR-0013): whether each set is recorded, the participant code its
-/// landmark recordings carry, and the recordings on the phone (HU-33).
+/// landmark recordings carry, and the recordings on the phone (HU-33). It also opens the ROM
+/// analyser, which exists only in this build (ADR-0016).
 ///
 /// Exporting opens the Android share sheet with every recording. Once the researcher is back
 /// in the app, it offers to delete the exported recordings, and deletes them only if they
@@ -134,6 +137,14 @@ class _ResearchSettingsScreenState extends State<ResearchSettingsScreen> with Wi
           ? const Center(child: CircularProgressIndicator())
           : ListView(
               children: [
+                ListTile(
+                  leading: const Icon(Icons.straighten),
+                  title: Text(l10n.romAnalyzerEntry),
+                  subtitle: Text(l10n.romAnalyzerEntryHint),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(AppRoutes.romSelection),
+                ),
+                const Divider(),
                 SwitchListTile(
                   title: Text(l10n.researchRecordingSwitch),
                   subtitle: Text(l10n.researchRecordingSwitchHint),

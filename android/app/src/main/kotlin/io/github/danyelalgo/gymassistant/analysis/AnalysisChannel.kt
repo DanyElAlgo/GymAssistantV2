@@ -9,13 +9,14 @@ import io.flutter.plugin.common.MethodChannel
 /**
  * The native side of the Flutter ↔ Kotlin contract (Diseño §11.4): MethodChannel
  * `gymassistant/analysis`, EventChannel `gymassistant/analysis/events` and the
- * `gymassistant/camera-view` PlatformView.
+ * `gymassistant/camera-view` PlatformView, with ROM mode's methods (SCRUM-87, ADR-0016).
  */
 class AnalysisChannel private constructor(private val controller: AnalysisController) : MethodChannel.MethodCallHandler {
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "startCamera" -> controller.startCamera(result::complete)
+            // Without a lens, or with one this version doesn't know, the front camera, as before ROM mode.
+            "startCamera" -> controller.startCamera(CameraLens.fromCode(call.argument<String>("lens")) ?: CameraLens.FRONT, result::complete)
             "releaseCamera" -> {
                 controller.releaseCamera()
                 result.success(null)
@@ -33,6 +34,16 @@ class AnalysisChannel private constructor(private val controller: AnalysisContro
             )
             "stopSet" -> controller.stopSet { summary, errorCode, message ->
                 if (errorCode == null) result.success(summary) else result.error(errorCode, message, null)
+            }
+            "startRomMode" -> controller.startRomMode(
+                movementCode = call.argument<String>("movement").orEmpty(),
+                sideCode = call.argument<String>("side").orEmpty(),
+                romRulesVersion = call.argument<String>("romRulesVersion").orEmpty(),
+                onDone = result::complete,
+            )
+            "stopRomMode" -> {
+                controller.stopRomMode()
+                result.success(null)
             }
             "capabilities" -> result.success(controller.capabilities())
             else -> result.notImplemented()

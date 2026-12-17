@@ -25,6 +25,20 @@ class PreviewProjectionTest {
     }
 
     @Test
+    fun `leaves the frame unmirrored for the rear camera's unmirrored preview`() {
+        val projection = PreviewProjection(
+            analysisWidth = 480, analysisHeight = 640,
+            previewWidth = 720, previewHeight = 960,
+            viewWidth = 300f, viewHeight = 400f,
+            mirrored = false,
+        )
+
+        // A landmark on the left of the analysed frame stays on the left of the preview.
+        assertPoint(75f, 40f, projection.project(x = 0.25f, y = 0.1f))
+        assertPoint(150f, 200f, projection.project(x = 0.5f, y = 0.5f))
+    }
+
+    @Test
     fun `the 16 by 9 preview shows only the middle of the 4 by 3 analysed frame`() {
         // Portrait: the 3:4 analysis frame is the full sensor; the 9:16 preview keeps its middle 75 % of the width.
         val projection = PreviewProjection(
