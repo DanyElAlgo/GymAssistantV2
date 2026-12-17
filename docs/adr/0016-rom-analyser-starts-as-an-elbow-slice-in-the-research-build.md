@@ -20,7 +20,8 @@ It ships only in the research build (ADR-0013), reached from the research panel.
 
 **Consequences:**
 - The 2026-12-15 decision becomes: E8 stays in F3, except this elbow slice, delivered early. `docs/thesis-pending.md` records it.
-- The slice leaves out the patient file, saving, the photo, three attempts per side, comparisons, compensations, sync and the role gate. Each joins M11 as its own story in F3.
+- The app keeps no result for its user, but the research build records every trial as a landmark recording (ADR-0013, amended), as it does sets.
+- The slice leaves out the patient file, saving results, the photo, three attempts per side, comparisons, compensations, sync and the role gate. Each joins M11 as its own story in F3.
 - Every rule of the codebase applies to the slice as to any other code: English names, ARB strings in `es`, `en` and `pt`, frames kept in memory (ADR-0005, amended for the plateau frame) and the rear camera (ADR-0011, amended).
 - E8's IDs are those after the renumbering in `docs/thesis-pending.md`: the drafts' numbers plus two (HU-35 to HU-48, RF-51 to RF-70). The slice covers the core of RF-54, RF-56, RF-57, RF-58 and RF-59 (RF-52, RF-54 to RF-57 in the drafts) and delivers part of HU-37 to HU-40 (HU-35 to HU-38 in the drafts). The author creates epic E8 and those four stories in Jira, labelled F3. The slice's spec is a Tarea labelled `spec` and `F2`, related to them, and its sub-tasks sit under them.
 - The design draft's table of angles per movement gives the elbow SUPPLEMENT without a sign. It needs the sign, the two elbow ROM movements, the separate rules file and the named body points when the drafts merge into Diseño.

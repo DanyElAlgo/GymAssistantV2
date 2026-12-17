@@ -129,7 +129,7 @@ The identifier of the set of thresholds a workout session was measured with. Ver
 Fitting thresholds to labelled recordings from the gym so each posture rule reaches its target accuracy.
 
 **Landmark recording** (Grabación de puntos):
-A file with one row per frame for one set: timestamp, the raw landmarks and their world coordinates, the primary angle, the phase, the errors confirmed on that frame, and the context needed to interpret them, such as whether the workout session was silent. It never contains images.
+A file with one row per frame for one set or one ROM trial: timestamp, the raw landmarks and their world coordinates, the angle analysed (a set's primary angle or a trial's clinical angle), the phase, the errors confirmed on that frame, and the context needed to interpret them, such as whether the workout session was silent. It never contains images.
 _Avoid_: video, capture, log
 
 **Reference phone** (Teléfono de referencia):
